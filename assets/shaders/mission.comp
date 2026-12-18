@@ -72,6 +72,8 @@ bool targetHit(vec2 a,vec2 b,int target){
     vec2 d=b-a;float t=clamp(dot(game.targets[target].xy-a,d)/max(dot(d,d),1e-6),0,1);
     return distance(a+d*t,game.targets[target].xy)<4;
 }
+// First target on the shoulder-to-muzzle segment: a point-blank shot must not spawn behind it.
+int closeTarget(vec2 a,vec2 b){for(int j=0;j<3;++j)if(targetHit(a,b,j))return j;return -1;}
 // Scalar producer. A reserved packet can hold every possible event in a tick.
 // Overflow is fatal on consumption; it never becomes an accepted partial batch.
 void emitEvent(uint kind,uint command,uint subject,uint value,vec4 payload){
@@ -85,10 +87,12 @@ void emitEvent(uint kind,uint command,uint subject,uint value,vec4 payload){
 void ack(uint command,bool accepted){emitEvent(accepted?1u:2u,command,0u,0u,vec4(0));}
 // Five pellets in a fixed fan around the aim (no random spread), then recoil: aiming down lifts the player.
 bool fireShotgun(uint id,float speed){
-    vec2 hit,muzzle=muzzlePosition();int cell=trace(shoulder(),muzzle,hit);
-    if(cell!=-1){uint broken=chipImpact(cell,2u);emitEvent(7u,id,uint(max(cell,0)),broken,vec4(hit,0,0));}
-    bool fired=cell!=-1;
-    for(int k=0;k<5&&cell==-1;++k){
+    vec2 hit,muzzle=muzzlePosition();int cell=trace(shoulder(),muzzle,hit),target=closeTarget(shoulder(),hit);
+    // Point blank: all five close-range pellets (2 each) land on the target or the wall before the fan opens.
+    if(target>=0)emitEvent(3u,id,uint(target),5u,vec4(game.targets[target].xy,0,0));
+    else if(cell!=-1){uint broken=chipImpact(cell,10u);emitEvent(7u,id,uint(max(cell,0)),broken,vec4(hit,0,0));}
+    bool blocked=target>=0||cell!=-1,fired=blocked;
+    for(int k=0;k<5&&!blocked;++k){
         float a=.07*float(k-2);vec2 dir=mat2(cos(a),sin(a),-sin(a),cos(a))*game.aim.xy;
         for(int i=0;i<128;++i)if(bullets[i].info.x<=0){
             bullets[i].motion=vec4(muzzle,dir*speed);bullets[i].info=vec4(PELLET_LIFE,muzzle,uintBitsToFloat(id));
@@ -156,8 +160,9 @@ void beginTick(){
         if(kind==1u){
             bool accepted=false;vec2 shotMuzzle=vec2(0);
             for(int i=0;i<128;++i)if(bullets[i].info.x<=0){
-                vec2 hit;int cell=trace(shoulder(),muzzlePosition(),hit);
-                if(cell==-1){bullets[i].motion=vec4(muzzlePosition(),game.aim.xy*cmd.payload.z);bullets[i].info=vec4(1.2,0,0,uintBitsToFloat(id));shotMuzzle=bullets[i].motion.xy;}
+                vec2 hit;int cell=trace(shoulder(),muzzlePosition(),hit),target=closeTarget(shoulder(),hit);
+                if(target>=0){shotMuzzle=muzzlePosition();emitEvent(3u,id,uint(target),1u,vec4(game.targets[target].xy,0,0));}
+                else if(cell==-1){bullets[i].motion=vec4(muzzlePosition(),game.aim.xy*cmd.payload.z);bullets[i].info=vec4(1.2,0,0,uintBitsToFloat(id));shotMuzzle=bullets[i].motion.xy;}
                 else{shotMuzzle=muzzlePosition();uint broken=rifleImpact(cell);emitEvent(7u,id,uint(max(cell,0)),broken,vec4(hit,0,0));}
                 game.aim.w=1;accepted=true;break;
             }ack(id,accepted);if(accepted){uint e=eventBatch.header.x-1u;eventBatch.events[e].detail.w=1u;eventBatch.events[e].payload=vec4(shotMuzzle,0,0);eventBatch.events[e].extra=vec4(game.aim.xy*cmd.payload.z,0,0);}
@@ -213,11 +218,13 @@ void beginTick(){
             emitEvent(4u,floatBitsToUint(grenades[i].info.w),uint(i),1u,game.blast);
         }
     }
-    if(game.blast.z>0){
-        vec2 delta=game.actor.xy+vec2(0,-9)-game.blast.xy;float r=length(delta);
-        if(r<game.blast.z&&blastVisible(game.blast.xy,game.actor.xy+vec2(0,-9)))game.actor.zw+=normalize(delta+vec2(0,-.001))*game.blast.w*(1-r/game.blast.z);
-        for(int i=0;i<3;++i)if(distance(game.targets[i].xy,game.blast.xy)<20&&blastVisible(game.blast.xy,game.targets[i].xy)){
-            emitEvent(3u,transportState.z,uint(i),3u,vec4(game.targets[i].xy,game.blast.xy));}
+    // Every source of this tick, with its own radius (grenade 20, C4 28); without batching only game.blast.
+    for(uint k=0u;k<blastSources();++k){vec4 b=blastSource(k);bool own=game.blast.z>0&&k==0u;
+        uint command=own?transportState.z:blastIds[k-(game.blast.z>0?1u:0u)].x;
+        vec2 delta=game.actor.xy+vec2(0,-9)-b.xy;float r=length(delta);
+        if(r<b.z&&blastVisible(b.xy,game.actor.xy+vec2(0,-9)))game.actor.zw+=normalize(delta+vec2(0,-.001))*b.w*(1-r/b.z);
+        for(int i=0;i<3;++i)if(distance(game.targets[i].xy,b.xy)<b.z&&blastVisible(b.xy,game.targets[i].xy)){
+            emitEvent(3u,command,uint(i),3u,vec4(game.targets[i].xy,b.xy));}
     }
 }
 void main(){
@@ -234,9 +241,12 @@ void main(){
         float movement=game.status.w==0u?clamp(game.control.x,-1,1):0;
         game.actor.z+=clamp(movement*45-game.actor.z,-(movement==0?480:360)*dt,(movement==0?480:360)*dt);
         uint buttons=uint(game.control.w);game.timers.w=0;
-        if((buttons&2u)!=0u&&game.aim.z>0&&game.status.w==0u){game.actor.w-=300*dt;game.aim.z=max(0,game.aim.z-dt);game.timers.w=1;}
-        else game.aim.z=min(1.5,game.aim.z+dt*.65);
-        game.actor.w=clamp(game.actor.w+180*dt,-90,120);game.locomotion.z=0;
+        bool jet=(buttons&2u)!=0u&&game.aim.z>0&&game.status.w==0u;
+        if(jet){game.aim.z=max(0,game.aim.z-dt);game.timers.w=1;}else game.aim.z=min(1.5,game.aim.z+dt*.65);
+        // Thrust alone stops at -90 px/s; recoil and blast impulses above it keep gravity only, up to the -120 limit
+        // of operation 4. For any speed reachable without an impulse (>= -91.5) this equals clamp(w-120*dt,-90,120).
+        float fall=game.actor.w+180*dt;if(jet)fall=min(fall,max(game.actor.w-300*dt+180*dt,-90));
+        game.actor.w=clamp(fall,-120,120);game.locomotion.z=0;
         vec2 motion=game.actor.zw*dt;int steps=max(1,int(ceil(length(motion)/.35)));
         for(int k=0;k<steps;++k){game.actor.xy+=motion/steps;terrainBody();}return;
     }
