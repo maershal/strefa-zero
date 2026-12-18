@@ -29,7 +29,9 @@ void main(){
         else if(instance==8||instance==9){part=instance==8?1:12;center=(hip+arm)*.5;size=instance==8?vec2(5,7):vec2(6,7.5);}
         else if(instance==10){part=3;center=head;size=vec2(3.5,4);}
         else if(instance==11){part=13;center=head+vec2(0,-1.2);size=vec2(4.5,3);}
-        else if(instance==12){atlas=1;center=gun;size=vec2(13,4);down=vec2(-game.aim.y,game.aim.x);uv=(vec2(0,10)+corner*vec2(32,13))/weaponSize.xy;}
+        else if(instance==12){atlas=1;center=gun;size=vec2(13,4);down=vec2(-game.aim.y,game.aim.x);
+            // Facing left turns the sprite by 180 degrees; mirror its rows to keep the weapon upright.
+            uv=(vec2(0,10)+vec2(corner.x,facing<0?1-corner.y:corner.y)*vec2(32,13))/weaponSize.xy;}
         else if(instance==13||instance==14){vec2 end=pose.near_arm.end,mid=pose.near_arm.joint;
             a=instance==13?arm:mid;b=instance==13?mid:end;part=instance-9;size.x=2;segment=true;}
         else if(instance==15){atlas=2;center=muzzlePosition()+offset;size=vec2(3);tint=vec4(1,.9,.4,game.aim.w>.65?1:0);}

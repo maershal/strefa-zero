@@ -152,7 +152,7 @@ void SceneRenderer::actor_pass(const RenderState& input, float interpolation, in
     gl.Uniform4f(location(actors, "targetHP"), static_cast<float>(targets.hp[0]), static_cast<float>(targets.hp[1]),
                  static_cast<float>(targets.hp[2]), 0.F);
     gl.Uniform4f(location(actors, "targetHit"), targets.hit[0], targets.hit[1], targets.hit[2], 0.F);
-    gl.Uniform1i(location(actors, "vfxEnabled"), vfx && !reference ? 1 : 0);
+    gl.Uniform1i(location(actors, "vfxEnabled"), vfx && vfx->enabled() && !reference ? 1 : 0);
     state.texture(0, parts_texture);
     state.texture(1, weapons_texture);
     glEnable(GL_BLEND);

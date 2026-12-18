@@ -2,6 +2,23 @@
 
 Od najnowszych. Szczegóły, pomiary i ograniczenia każdego etapu są w [raportach](reports/); surowe dane w repozytorium [strefa-zero-measurements](https://github.com/maershal/strefa-zero-measurements).
 
+## Poprawki po GAME-3 część 1: zasięg C4, shotgun jump, strzały z bliska, efekty awaryjne
+
+- Przy `Efekty = Wyłączone` awaryjny błysk lufy, płomień plecaka i fala wybuchu znów są widoczne: shader aktorów
+  ukrywa je tylko wtedy, gdy system VFX jest naprawdę włączony.
+- Wybuch rani tarcze i odpycha gracza w swoim promieniu (granat 20, C4 28) zamiast stałych 20 px; przy wybuchach
+  wsadowych (`batched_blasts`) każdy wybuch ticku działa na gracza i tarcze, a tarcza dostaje co najwyżej jedno
+  trafienie na tick. Bez wsadów granat działa jak dotąd; laboratorium bez zmian.
+- Ciąg plecaka nadal kończy się na 90 px/s w górę, ale nie ścina już odrzutu strzelby ani impulsu wybuchu; górny
+  limit prędkości to 120 px/s, jak przy pomiarze prędkości ciała. Strzał w podłogę podnosi gracza wyraźnie wyżej
+  niż skok, strzał w trakcie skoku jeszcze wyżej.
+- Strzał z bliska: strzelba z lufą w ścianie uszkadza ją za 10 (5 śrucin po 2), a karabin i strzelba trafiają
+  tarczę leżącą między barkiem a wylotem lufy zamiast wypuszczać pocisk za nią.
+- Broń przy celowaniu w lewo nie jest już rysowana do góry nogami.
+
+`StrefaQA --gpu-check weapons` sprawdza też zasięg C4 (tarcza 24 px trafiona, 32 px nie) i wysokość skoku ze
+strzelbą względem zwykłego skoku. Liczba przebiegów GPU na tick się nie zmienia.
+
 ## GAME-3, część 1: strzelba i ładunek C4 w Misji GPU
 
 Gracz ma trzy bronie: karabin (1), strzelbę (2) i ładunek C4 (3), przełączane klawiszami lub kółkiem; pasek broni
