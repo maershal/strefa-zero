@@ -7,7 +7,8 @@ Od najnowszych. Szczegóły, pomiary i ograniczenia każdego etapu są w [raport
 - Przy `Efekty = Wyłączone` awaryjny błysk lufy, płomień plecaka i fala wybuchu znów są widoczne: shader aktorów
   ukrywa je tylko wtedy, gdy system VFX jest naprawdę włączony.
 - Wybuch rani tarcze i odpycha gracza w swoim promieniu (granat 20, C4 28) zamiast stałych 20 px; przy wybuchach
-  wsadowych (`batched_blasts`) każdy wybuch ticku działa na gracza i tarcze. Bez wsadów granat działa jak dotąd.
+  wsadowych (`batched_blasts`) każdy wybuch ticku działa na gracza i tarcze, a tarcza dostaje co najwyżej jedno
+  trafienie na tick. Bez wsadów granat działa jak dotąd; laboratorium bez zmian.
 - Ciąg plecaka nadal kończy się na 90 px/s w górę, ale nie ścina już odrzutu strzelby ani impulsu wybuchu; górny
   limit prędkości to 120 px/s, jak przy pomiarze prędkości ciała. Strzał w podłogę podnosi gracza wyraźnie wyżej
   niż skok, strzał w trakcie skoku jeszcze wyżej.

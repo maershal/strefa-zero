@@ -66,6 +66,19 @@ unsigned shotgun_destroyed(ParticleWorld& world, int left) {
     g = run(world, 30, {0, static_cast<float>(left + 1), g.actor[1] - 12, 0});
     return g.counts[1] - before;
 }
+// HP of a target 4 px in front of a standing player at shoulder height (13.7 px above the feet), after one shot
+// aimed through it; the muzzle is 9.5 px from the shoulder, so the target lies between them.
+unsigned point_blank_hp(ParticleWorld& world, unsigned buttons) {
+    constexpr float shoulder_y = floor_y - 13.7F;
+    world.load({}, arena());
+    auto config = mission(24);
+    config.targets[0] = {28, shoulder_y, 3, 0};
+    world.configure_mission(config);
+    run(world, 60, {0, 200, shoulder_y, 0});
+    world.step({0, 200, shoulder_y, buttons});
+    run(world, 30, {0, 200, shoulder_y, 0});
+    return world.gameplay().state().hp[0];
+}
 // Highest rise above y0 during n ticks, input held.
 float rise(ParticleWorld& world, float y0, int n, MissionInput input) {
     float lift = 0;
@@ -148,6 +161,16 @@ std::expected<void, std::string> validate_weapons(ParticleWorld& world, const st
         report << "shotgun_destroyed=" << close_range << "\nshotgun_destroyed_far=" << long_range << '\n';
         require(close_range >= 3, "Shotgun pellets did not break the block at close range");
         require(close_range > long_range, "Shotgun pellets were not stronger at close range");
+        // Muzzle inside the block (x = 28, player at 24): all five pellets chip it (10), not a single pellet (2).
+        const auto point_blank = shotgun_destroyed(world, 28);
+        report << "shotgun_destroyed_point_blank=" << point_blank << '\n';
+        require(point_blank >= 3, "Point-blank shotgun into a wall did not count all pellets");
+        // A target between shoulder and muzzle takes the shot instead of the round spawning behind it.
+        const auto rifle_hp = point_blank_hp(world, select_rifle | fire),
+                   shotgun_hp = point_blank_hp(world, select_shotgun | fire);
+        report << "point_blank_hp=" << rifle_hp << ',' << shotgun_hp << '\n';
+        require(rifle_hp == 2, "Point-blank rifle round missed the target");
+        require(shotgun_hp == 0, "Point-blank shotgun missed the target");
 
         // C4: thrown at a wall, sticks with no fuse, explodes on command with the stronger C4 shape.
         auto wall = arena();

@@ -42,6 +42,7 @@ uint blastCount(){
 }
 uint blastSources(){return blastCount()+(game.blast.z>0?1u:0u);}
 vec4 blastSource(uint k){if(game.blast.z>0){if(k==0u)return game.blast;--k;}return blastShapes[k];}
+uint blastCommand(uint k){if(game.blast.z>0){if(k==0u)return transportState.z;--k;}return blastIds[k].x;}
 bool blasting(){return blastSources()>0u;}
 // Velocity change per unit inverse mass; the caller scales it by the class (ash > sand > metal).
 vec2 blastImpulse(vec2 p){vec2 dv=vec2(0);
@@ -72,8 +73,11 @@ bool targetHit(vec2 a,vec2 b,int target){
     vec2 d=b-a;float t=clamp(dot(game.targets[target].xy-a,d)/max(dot(d,d),1e-6),0,1);
     return distance(a+d*t,game.targets[target].xy)<4;
 }
-// First target on the shoulder-to-muzzle segment: a point-blank shot must not spawn behind it.
-int closeTarget(vec2 a,vec2 b){for(int j=0;j<3;++j)if(targetHit(a,b,j))return j;return -1;}
+// Target nearest to a on the segment a-b: a point-blank shot must not spawn behind it.
+int closeTarget(vec2 a,vec2 b){int best=-1;float first=2;vec2 d=b-a;
+    for(int j=0;j<3;++j){float t=dot(game.targets[j].xy-a,d)/max(dot(d,d),1e-6);if(t<first&&targetHit(a,b,j)){first=t;best=j;}}
+    return best;
+}
 // Scalar producer. A reserved packet can hold every possible event in a tick.
 // Overflow is fatal on consumption; it never becomes an accepted partial batch.
 void emitEvent(uint kind,uint command,uint subject,uint value,vec4 payload){
@@ -158,12 +162,13 @@ void beginTick(){
         if(id==0u||id<=transportState.x){ack(id,false);continue;}
         transportState.x=id;
         if(kind==1u){
-            bool accepted=false;vec2 shotMuzzle=vec2(0);
-            for(int i=0;i<128;++i)if(bullets[i].info.x<=0){
-                vec2 hit;int cell=trace(shoulder(),muzzlePosition(),hit),target=closeTarget(shoulder(),hit);
-                if(target>=0){shotMuzzle=muzzlePosition();emitEvent(3u,id,uint(target),1u,vec4(game.targets[target].xy,0,0));}
-                else if(cell==-1){bullets[i].motion=vec4(muzzlePosition(),game.aim.xy*cmd.payload.z);bullets[i].info=vec4(1.2,0,0,uintBitsToFloat(id));shotMuzzle=bullets[i].motion.xy;}
-                else{shotMuzzle=muzzlePosition();uint broken=rifleImpact(cell);emitEvent(7u,id,uint(max(cell,0)),broken,vec4(hit,0,0));}
+            bool accepted=false;vec2 shotMuzzle=muzzlePosition(),hit;
+            int cell=trace(shoulder(),shotMuzzle,hit),target=closeTarget(shoulder(),hit);
+            // A point-blank round lands on the target before the muzzle and needs no bullet slot.
+            if(target>=0){emitEvent(3u,id,uint(target),1u,vec4(game.targets[target].xy,0,0));game.aim.w=1;accepted=true;}
+            else for(int i=0;i<128;++i)if(bullets[i].info.x<=0){
+                if(cell==-1){bullets[i].motion=vec4(shotMuzzle,game.aim.xy*cmd.payload.z);bullets[i].info=vec4(1.2,0,0,uintBitsToFloat(id));}
+                else{uint broken=rifleImpact(cell);emitEvent(7u,id,uint(max(cell,0)),broken,vec4(hit,0,0));}
                 game.aim.w=1;accepted=true;break;
             }ack(id,accepted);if(accepted){uint e=eventBatch.header.x-1u;eventBatch.events[e].detail.w=1u;eventBatch.events[e].payload=vec4(shotMuzzle,0,0);eventBatch.events[e].extra=vec4(game.aim.xy*cmd.payload.z,0,0);}
         }else if(kind==2u){
@@ -218,14 +223,15 @@ void beginTick(){
             emitEvent(4u,floatBitsToUint(grenades[i].info.w),uint(i),1u,game.blast);
         }
     }
-    // Every source of this tick, with its own radius (grenade 20, C4 28); without batching only game.blast.
-    for(uint k=0u;k<blastSources();++k){vec4 b=blastSource(k);bool own=game.blast.z>0&&k==0u;
-        uint command=own?transportState.z:blastIds[k-(game.blast.z>0?1u:0u)].x;
-        vec2 delta=game.actor.xy+vec2(0,-9)-b.xy;float r=length(delta);
-        if(r<b.z&&blastVisible(b.xy,game.actor.xy+vec2(0,-9)))game.actor.zw+=normalize(delta+vec2(0,-.001))*b.w*(1-r/b.z);
-        for(int i=0;i<3;++i)if(distance(game.targets[i].xy,b.xy)<b.z&&blastVisible(b.xy,game.targets[i].xy)){
-            emitEvent(3u,command,uint(i),3u,vec4(game.targets[i].xy,b.xy));}
-    }
+    // Sources of this tick with their own radius (grenade 20, C4 28); without batching only game.blast. The
+    // laboratory has no actor or targets and keeps only game.blast. One hit (3 HP) per target and tick: at most
+    // 3 events, as before.
+    uint sources=game.status.x!=0u?blastSources():(game.blast.z>0?1u:0u);
+    for(uint k=0u;k<sources;++k){vec4 b=blastSource(k);vec2 delta=game.actor.xy+vec2(0,-9)-b.xy;float r=length(delta);
+        if(r<b.z&&blastVisible(b.xy,game.actor.xy+vec2(0,-9)))game.actor.zw+=normalize(delta+vec2(0,-.001))*b.w*(1-r/b.z);}
+    for(int i=0;i<3;++i)for(uint k=0u;k<sources;++k){vec4 b=blastSource(k);
+        if(distance(game.targets[i].xy,b.xy)<b.z&&blastVisible(b.xy,game.targets[i].xy)){
+            emitEvent(3u,blastCommand(k),uint(i),3u,vec4(game.targets[i].xy,b.xy));break;}}
 }
 void main(){
     uint id=gl_GlobalInvocationID.x;
