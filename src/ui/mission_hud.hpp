@@ -1,4 +1,5 @@
 #pragma once
+#include "game/hit_confirmation.hpp"
 #include "game/input.hpp"
 #include "gpu/mission.hpp"
 #include "ui/view.hpp"
@@ -19,13 +20,15 @@ struct MissionHudView {
     float reloading{}, fuel_limit{1.5F};
     std::uint64_t tick{};
     bool finished{};
-    MissionHudView(const gpu::MissionSnapshot& state)
+    game::HitSignal signal; // from the confirmed events, not from the asynchronous snapshot
+    MissionHudView(const gpu::MissionSnapshot& state, const game::HitSignal& hit_signal)
         : ammo(static_cast<int>(state.inventory[0])),
           destroyed(static_cast<int>(state.inventory[2])),
           stock(game::Stock::unpack(state.inventory[1])),
           reloading(state.timers[1]),
           tick(state.status[2]),
-          finished(state.status[3] != 0) {
+          finished(state.status[3] != 0),
+          signal(hit_signal) {
         actor.feet = {state.actor[0], state.actor[1]};
         actor.aim = {state.aim[0], state.aim[1]};
         actor.fuel = state.aim[2];

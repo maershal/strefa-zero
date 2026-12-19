@@ -136,6 +136,7 @@ void GameplaySession::consume(const EventBatch& batch) {
         if (e.generation != generation_ || e.tick != tick || e.id != i + 1 || e.kind < 1 || e.kind > 7)
             throw std::runtime_error{"Nieprawidłowy format lub kolejność zdarzeń rozgrywki."};
     }
+    const auto hp_before = state_.hp;
     for (unsigned i = 0; i < count; ++i) {
         const auto& e = batch.events[i];
         switch (static_cast<EventKind>(e.kind)) {
@@ -159,7 +160,17 @@ void GameplaySession::consume(const EventBatch& batch) {
         case EventKind::impact: state_.destroyed_cells += e.value; break;
         }
     }
+    confirm_hits(hp_before, tick);
     acknowledged_tick_ = tick;
+}
+// Comparing HP around the whole packet merges the pellets of one tick per target and ignores hits without effect.
+void GameplaySession::confirm_hits(const std::array<unsigned, 3>& before, unsigned tick) {
+    if (state_.hp == before) return;
+    unsigned eliminated = 0;
+    for (std::size_t i = 0; i < before.size(); ++i) eliminated += before[i] && !state_.hp[i] ? 1U : 0U;
+    // A plain hit (e.g. a late pellet on another target) does not cut short a kill signal still on screen.
+    if (!eliminated && state_.confirmation.kind == HitKind::kill && state_.confirmation.active(tick)) return;
+    state_.confirmation = {tick, eliminated, eliminated ? HitKind::kill : HitKind::hit};
 }
 std::uint32_t GameplaySession::stock() const noexcept {
     return Stock{state_.grenades, state_.shells, state_.charges, state_.placed, state_.weapon}.pack();

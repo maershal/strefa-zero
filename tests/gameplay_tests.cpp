@@ -98,9 +98,79 @@ void weapons() {
     check(s.state().placed == 0 && game::Stock::unpack(s.prepare({}).inventory[1]).placed == 0,
           "Accepted detonation disarms");
 }
+// A1: the confirmation shown at the crosshair comes only from events that took HP.
+void hit_confirmation() {
+    using enum game::HitKind;
+    game::GameplaySession s;
+    s.reset(5);
+    const auto& mark = s.state().confirmation;
+    // One tick of events: `pellets` hits of 1 HP on `target`.
+    const auto tick = [&](unsigned target, unsigned pellets) {
+        auto b = packet(s.prepare({}));
+        for (unsigned i = 0; i < pellets; ++i) add(b, game::EventKind::hit, target, 1);
+        s.consume(b);
+        return b;
+    };
+    const auto shown = [&](unsigned at, game::HitKind kind, unsigned eliminated) {
+        return mark.tick == at && mark.kind == kind && mark.eliminated == eliminated;
+    };
+    check(mark.kind == none && !mark.active(s.acknowledged_tick()), "No confirmation at start");
+
+    auto b = packet(s.prepare({0, 0, 0, 4}), false);
+    add(b, game::EventKind::impact, 100, 2);
+    add(b, game::EventKind::hit, 0, 0);
+    add(b, game::EventKind::hit, 3, 1);
+    s.consume(b);
+    check(mark.kind == none, "Rejected shot, wall impact, zero damage and unknown target confirm nothing");
+
+    tick(1, 2);
+    check(shown(2, hit, 0) && s.state().hp[1] == 1, "Two pellets merge into one hit");
+    for (int i = 0; i < 11; ++i) tick(0, 0);
+    check(mark.active(s.acknowledged_tick()), "Hit visible for 12 ticks");
+    tick(0, 0);
+    check(shown(2, hit, 0) && !mark.active(s.acknowledged_tick()), "Hit expires with acknowledged ticks");
+
+    b = tick(0, 5);
+    const unsigned killed = s.acknowledged_tick();
+    check(shown(killed, kill, 1) && s.state().score == 1, "Five pellets give one kill confirmation");
+    s.consume(b);
+    check(shown(killed, kill, 1) && s.duplicate_batches() == 1, "Duplicate does not replay the signal");
+    tick(0, 3);
+    check(shown(killed, kill, 1), "Hit on a destroyed target confirms nothing");
+    tick(2, 1);
+    check(shown(killed, kill, 1) && s.state().hp[2] == 2, "Plain hit does not cut short a visible kill");
+    while (s.acknowledged_tick() < killed + 23) tick(0, 0);
+    check(mark.active(s.acknowledged_tick()), "Kill visible for 24 ticks");
+    tick(0, 3);
+    check(shown(killed, kill, 1) && !mark.active(s.acknowledged_tick()), "Kill expires, wreck hits stay silent");
+
+    b = packet(s.prepare({}));
+    add(b, game::EventKind::hit, 1, 1);
+    add(b, game::EventKind::hit, 2, 3);
+    s.consume(b);
+    const unsigned both = s.acknowledged_tick();
+    check(shown(both, kill, 2) && s.state().score == 3, "One blast counts both destroyed targets");
+    auto malformed = packet(s.prepare({}));
+    add(malformed, game::EventKind::hit, 0, 1);
+    malformed.events[0].id = 9;
+    bool rejected = false;
+    try {
+        s.consume(malformed);
+    } catch (const std::runtime_error&) {
+        rejected = true;
+    }
+    check(rejected && shown(both, kill, 2), "Malformed packet leaves the confirmation alone");
+
+    s.reset(6); // F5
+    check(mark.kind == none, "Restart clears the signal");
+    s.prepare({});
+    s.consume(b);
+    check(mark.kind == none && s.acknowledged_tick() == 0, "Late generation does not replay the signal");
+}
 int main() {
     try {
         weapons();
+        hit_confirmation();
         game::GameplaySession s;
         s.reset(9);
         auto c = s.prepare({0, 0, 0, 20});
@@ -239,7 +309,7 @@ int main() {
         while (auto n = debt.advance(0, false, 1)) total += n;
         check(total == 120 && debt.dropped_seconds() == 0, "Backpressure keeps elapsed time");
         std::cout
-                << "PASS: reservations, refunds, dedup, cooldown/reload, reset, overflow, wrap, 3-frame latency, 30/60/144 FPS, input and clock debt\n";
+                << "PASS: reservations, refunds, dedup, hit confirmation, cooldown/reload, reset, overflow, wrap, 3-frame latency, 30/60/144 FPS, input and clock debt\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

@@ -1,4 +1,5 @@
 #pragma once
+#include "game/hit_confirmation.hpp"
 #include "game/world_protocol.hpp"
 
 #include <span>
@@ -16,6 +17,7 @@ struct GameplayState {
     Weapon weapon{Weapon::rifle};
     std::array<unsigned, 3> hp{3, 3, 3};
     bool finished{};
+    HitConfirmation confirmation;
 };
 // Bounded journal: resources are reserved before publishing a command. A single
 // acknowledgement commits the reservation or returns it. No physics model here.
@@ -48,6 +50,7 @@ public:
     unsigned pending() const { return commands_.pending(); }
     unsigned acknowledged_tick() const { return acknowledged_tick_; }
     unsigned duplicate_batches() const { return duplicate_batches_; }
+    HitSignal hit_signal() const { return {state_.confirmation, acknowledged_tick_ - state_.confirmation.tick}; }
     float reload_remaining() const;
 
 private:
@@ -56,6 +59,7 @@ private:
     unsigned generation_{}, tick_{}, next_id_{1}, acknowledged_tick_{}, duplicate_batches_{};
     unsigned rifle_ready_{}, grenade_ready_{}, shotgun_ready_{}, reload_end_{};
     Weapon reloading_{Weapon::rifle};
+    void confirm_hits(const std::array<unsigned, 3>& before, unsigned tick);
     [[nodiscard]] std::uint32_t stock() const noexcept;
     bool cancel_jump_{}, detonate_{};
 };

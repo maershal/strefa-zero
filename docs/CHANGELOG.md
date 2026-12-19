@@ -2,6 +2,17 @@
 
 Od najnowszych. Szczegóły, pomiary i ograniczenia każdego etapu są w [raportach](reports/); surowe dane w repozytorium [strefa-zero-measurements](https://github.com/maershal/strefa-zero-measurements).
 
+## Potwierdzenie trafienia przy celowniku w Misji GPU (A1)
+
+Przy celowniku pojawia się znak, gdy strzał lub wybuch naprawdę odebrał tarczy HP: cztery krótkie kreski dla
+trafienia (12 ticków), rozchodzący się podwójny znak i napis `CEL ZNISZCZONY` dla zniszczenia (24 ticki; przy kilku
+tarczach w jednym ticku z liczbą, np. `×2`). Śruciny jednego ticku dają jedno potwierdzenie, a zniszczenie ma
+pierwszeństwo: zwykłe trafienie nie skraca widocznego znaku zniszczenia. Trafienie we wrak, ściana, odrzucony strzał,
+powtórzony pakiet i pakiet sprzed F5 niczego nie pokazują. Stan (`game::HitConfirmation` w `GameplayState`) powstaje
+w `GameplaySession::consume`, a wiek liczy się od `acknowledged_tick`, więc nie zależy od FPS, jakości efektów ani
+asynchronicznego HUD. Błysk tarczy, wynik, zdarzenia, nagrania i obraz renderera świata bez zmian; przebiegi GPU na
+tick bez zmian. Przypadki sprawdzają `game.protocol` i `ui.input_clamp`.
+
 ## Poprawki po GAME-3 część 1: zasięg C4, shotgun jump, strzały z bliska, efekty awaryjne
 
 - Przy `Efekty = Wyłączone` awaryjny błysk lufy, płomień plecaka i fala wybuchu znów są widoczne: shader aktorów
