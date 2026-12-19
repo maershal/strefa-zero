@@ -9,6 +9,7 @@ struct SceneConfiguration {
     bool mission{};
     gpu::Scene laboratory{gpu::Scene::hourglass};
     unsigned thermal_scene{};
+    game::MissionVariant variant{game::MissionVariant::classic}; // used with mission only
 };
 using SessionCommand =
         std::variant<SceneConfiguration, gpu::Stroke, gpu::MissionInput, gpu::ThermalOptions, gpu::ThermalBrush>;

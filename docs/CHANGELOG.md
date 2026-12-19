@@ -2,6 +2,22 @@
 
 Od najnowszych. Szczegóły, pomiary i ograniczenia każdego etapu są w [raportach](reports/); surowe dane w repozytorium [strefa-zero-measurements](https://github.com/maershal/strefa-zero-measurements).
 
+## Arena – Sparing, część 1: stan w buforze 6 i stojący rywal (tylko QA)
+
+Nowy wariant sceny misji `game::MissionVariant::arena` (w `SceneConfiguration`, `MissionConfig` i `GameplaySession`):
+pusty ring ze stałą podłogą, gracz i nieruchomy rywal w czerwonym stroju z uniesioną gardą. Ruch, skok, plecak
+i celowanie działają jak w misji; wejście broni nie dociera do reguł, broni nie widać, a tarcz, wyjścia i wyniku nie ma.
+Rywal jest na razie tylko rysowany: nie ma kolizji, więc gracz przez niego przechodzi.
+Wariantu nie można jeszcze wybrać w HUD, a nagrywanie go nie obsługuje: wybór, odmowy nagrywania i nieruchomy podgląd
+w laboratorium to część 2.
+
+Za sekcją wybuchów bufora 6 jest nowa sekcja `ArenaState` (bajty 14464–15760, +1296 B): nagłówek i 16 miejsc na rywali
+po 80 B. ID 0 to gracz z `MissionState`, aktywny jest tylko ID 1. Poza Areną sekcja jest wyzerowana. Dotychczasowe
+offsety, bindingi 0–7, `MissionSnapshot`, komunikaty 64 B i odczyt nagrań v1–v3 bez zmian. Przebiegi GPU na tick:
+misja klasyczna 100 -> 100, Arena 74 (ring nie ma cieczy, więc ich przebiegi odpadają). Po powrocie z Areny misja
+klasyczna ma tyle samo przebiegów i uniformów na tick oraz wywołań GL na klatkę co przed wejściem. Nowe sprawdzenie
+`StrefaQA --gpu-check arena` (CTest `gpu.arena`).
+
 ## Geometria trafień żołnierza (C01)
 
 Nowa funkcja `soldierHit` (`assets/shaders/soldier_hit.glsl`, w C++ `game::body_hit`) zwraca dla pozy z ticka

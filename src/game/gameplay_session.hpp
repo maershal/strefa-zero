@@ -38,13 +38,15 @@ private:
 };
 class GameplaySession {
 public:
-    void reset(unsigned generation, std::array<unsigned, 3> hp = {3, 3, 3}, unsigned tick = 0);
+    void reset(unsigned generation, std::array<unsigned, 3> hp = {3, 3, 3}, unsigned tick = 0,
+               MissionVariant variant = MissionVariant::classic);
     CommandBatch prepare(GameplayInput); // only after transport has reserved a slot
     void consume(const EventBatch&);
     void cancel_input() { cancel_jump_ = true; }
     void present(std::array<std::uint32_t, 4>& inventory, std::array<float, 4>& timers,
                  std::array<std::array<float, 4>, 3>& targets, std::uint32_t& finished) const;
     const GameplayState& state() const { return state_; }
+    MissionVariant variant() const { return variant_; }
     unsigned tick() const { return tick_; }
     unsigned generation() const { return generation_; }
     unsigned pending() const { return commands_.pending(); }
@@ -59,6 +61,7 @@ private:
     unsigned generation_{}, tick_{}, next_id_{1}, acknowledged_tick_{}, duplicate_batches_{};
     unsigned rifle_ready_{}, grenade_ready_{}, shotgun_ready_{}, reload_end_{};
     Weapon reloading_{Weapon::rifle};
+    MissionVariant variant_{MissionVariant::classic};
     void confirm_hits(const std::array<unsigned, 3>& before, unsigned tick);
     [[nodiscard]] std::uint32_t stock() const noexcept;
     bool cancel_jump_{}, detonate_{};

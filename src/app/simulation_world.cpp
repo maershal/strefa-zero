@@ -1,6 +1,7 @@
 #include "app/simulation_world.hpp"
 
 #include "core/profiling.hpp"
+#include "gpu/arena.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -27,6 +28,8 @@ std::expected<void, std::string> SimulationWorld::open(const std::filesystem::pa
 void SimulationWorld::reset(SceneConfiguration scene) {
     if (scene.thermal_scene)
         world_->reset_thermal_scene(scene.thermal_scene);
+    else if (scene.mission && scene.variant == game::MissionVariant::arena)
+        gpu::reset_arena(*world_);
     else if (scene.mission)
         world_->reset_mission();
     else

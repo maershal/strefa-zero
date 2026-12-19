@@ -6,6 +6,9 @@ struct MissionState {
     vec4 targets[3];
 };
 uniform int disableBodyCoupling;
+// Sparring arena: rivals[i] has ID i+1 (ID 0 is the player in MissionState); zero in every other scene.
+struct ArenaActor {vec4 actor,previous,aim,locomotion;uvec4 identity;}; // identity: ID, life, active, outfit
+struct ArenaState {uvec4 header;ArenaActor rivals[16];}; // header: active, generation, rival count, 0
 struct Projectile { vec4 motion; vec4 info; };
 // Grenade-pool slots hold C4 charges when info.x is at least C4_FLYING (no fuse); the state follows from the value:
 // thrown and still flying, loose (falling after its anchor broke), stuck, set to fire. Only loose and stuck charges
@@ -28,6 +31,7 @@ layout(std430,binding=6) buffer Counters {
     // Batched explosions (laboratory; mission with BATCHED_BLASTS): xy, radius, impulse; ID.
     vec4 blastShapes[8];uvec4 blastIds[8];
     uvec4 blastHeader; // count, tick, written (1), unused
+    ArenaState arena;
 };
 bool bodyCouplingEnabled(){return game.status.x!=0u&&disableBodyCoupling==0;}
 float capsuleDistance(vec2 p,vec2 feet){

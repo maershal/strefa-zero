@@ -13,7 +13,7 @@ namespace strefa::gpu::detail {
 struct RenderState {
     std::array<GLuint, 8> buffers{};
     unsigned current{};
-    bool fluids_enabled{}, mission_enabled{};
+    bool fluids_enabled{}, mission_enabled{}, arena{};
 };
 struct RenderPassDescription {
     std::string_view name, inputs, output, format, state, barrier;
@@ -126,6 +126,7 @@ private:
     void attachment(GLuint texture);
     void extent(GLuint program, const char* uniform);
     void actor_pass(const RenderState&, float, int offset, int count, bool overlay, bool reference = false);
+    void world_actors(const RenderState&, float, int classic_count, bool reference);
     void draw_active(const RenderState&);
     void fullscreen(GLuint);
     GLint location(GLuint p, const char* name) const;

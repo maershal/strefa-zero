@@ -167,9 +167,31 @@ void hit_confirmation() {
     s.consume(b);
     check(mark.kind == none && s.acknowledged_tick() == 0, "Late generation does not replay the signal");
 }
+// Arena: no weapon command or resource change, no score from absent targets, and the exit never finishes it.
+void arena_rules() {
+    game::GameplaySession s;
+    s.reset(7, {0, 0, 0}, 0, game::MissionVariant::arena);
+    check(s.state().score == 0, "Absent targets are not a score");
+    for (int i = 0; i < 200; ++i) {
+        const auto c = s.prepare({0, 0, 0, 511U & ~1U});
+        check(c.header[2] == 0, "Arena issues no weapon command");
+        auto b = packet(c);
+        add(b, game::EventKind::exit, 0, 1);
+        s.consume(b);
+    }
+    const auto& state = s.state();
+    check(!state.finished && state.ammunition == game::rifle_magazine && state.grenades == game::grenade_stock
+                  && state.weapon == game::Weapon::rifle && s.reload_remaining() == 0,
+          "Arena weapon input changes nothing");
+    const auto c = s.prepare({0, 0, 0, 511U});
+    check(c.header[2] == 1 && kind(c, 0) == static_cast<unsigned>(game::CommandKind::jump), "Arena keeps the jump");
+    s.reset(8, {0, 0, 0});
+    check(s.variant() == game::MissionVariant::classic && s.state().score == 3, "Classic reset is unchanged");
+}
 int main() {
     try {
         weapons();
+        arena_rules();
         hit_confirmation();
         game::GameplaySession s;
         s.reset(9);

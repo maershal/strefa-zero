@@ -35,7 +35,7 @@ void ExplosionSystem::upload(const PassContext& context, UploadRing& uploads, co
         std::array<std::array<std::uint32_t, 4>, blasts_per_tick> ids{};
         std::array<std::uint32_t, 4> header{};
     } list;
-    static_assert(sizeof(list) == mission_buffer_size - blast_offset);
+    static_assert(sizeof(list) == blast_end_offset - blast_offset);
     game::EventBatch events;
     const auto count = static_cast<unsigned>(std::min<std::size_t>(queue_.size(), blasts_per_tick));
     for (unsigned i = 0; i < count; ++i) {

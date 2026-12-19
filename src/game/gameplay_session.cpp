@@ -36,12 +36,14 @@ bool CommandRing::acknowledge(unsigned id, bool accepted, GameplayState& state, 
         }
     return false;
 }
-void GameplaySession::reset(unsigned generation, std::array<unsigned, 3> hp, unsigned tick) {
+void GameplaySession::reset(unsigned generation, std::array<unsigned, 3> hp, unsigned tick, MissionVariant variant) {
     *this = GameplaySession{};
     generation_ = generation;
     tick_ = acknowledged_tick_ = tick;
+    variant_ = variant;
     state_.hp = hp;
-    state_.score = static_cast<unsigned>(std::ranges::count(hp, 0U));
+    // Missing arena targets are not destroyed ones: the score stays 0, so the exit never finishes the arena.
+    state_.score = variant == MissionVariant::classic ? static_cast<unsigned>(std::ranges::count(hp, 0U)) : 0U;
 }
 float GameplaySession::reload_remaining() const {
     return reload_end_ > tick_ ? static_cast<float>(reload_end_ - tick_) / 120.F : 0.F;
@@ -49,6 +51,7 @@ float GameplaySession::reload_remaining() const {
 CommandBatch GameplaySession::prepare(GameplayInput input) {
     if (tick_ >= std::numeric_limits<unsigned>::max() - 256 || next_id_ >= std::numeric_limits<unsigned>::max() - 4)
         throw std::overflow_error{"Wyczerpano licznik rozgrywki: zresetuj generację świata."};
+    if (variant_ == MissionVariant::arena) input.buttons &= 3U; // jump and jet; no weapon input reaches the rules
     ++tick_;
     if (reload_end_ && tick_ >= reload_end_) {
         (reloading_ == Weapon::shotgun ? state_.shells : state_.ammunition) =
