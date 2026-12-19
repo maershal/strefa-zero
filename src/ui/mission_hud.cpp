@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace strefa::ui {
 namespace {
@@ -29,6 +30,48 @@ void weapon_bar(const MissionHudView& view) {
         ImGui::SameLine();
         ImGui::TextColored({1, .4F, .3F, 1}, "UZBROJONE C4: %u [E]", stock.placed);
     }
+}
+// Confirmed hit at the crosshair: four short strokes; a destroyed target gets two spreading marks and a caption.
+// Shape and text carry the meaning, not only the colour. The caption always stays inside the canvas.
+void hit_marker(ImDrawList& draw, const MissionHudView& view, ImVec2 mouse, ImVec2 start, ImVec2 end, float zoom,
+                const Fonts& fonts) {
+    const auto& hit = view.confirmation;
+    const unsigned duration = hit.duration();
+    if (view.confirmation_age >= duration) return;
+    const float age = static_cast<float>(view.confirmation_age) / static_cast<float>(duration);
+    const bool kill = hit.kind == game::HitKind::kill;
+    const int alpha = static_cast<int>(255 * (1 - age * age));
+    const ImU32 color = kill ? IM_COL32(255, 120, 70, alpha) : IM_COL32(255, 255, 255, alpha);
+    const ImU32 outline = IM_COL32(0, 0, 0, alpha * 3 / 4);
+    const float width = std::max(1.5F, zoom * .8F);
+    // The pointer may leave the canvas while still aiming; the mark then stays on the nearest edge.
+    const ImVec2 center{std::clamp(mouse.x, start.x, end.x), std::clamp(mouse.y, start.y, end.y)};
+    const auto strokes = [&](float inner, float length) {
+        for (const ImVec2 side : {ImVec2{-1, -1}, ImVec2{1, -1}, ImVec2{-1, 1}, ImVec2{1, 1}}) {
+            const ImVec2 from{center.x + side.x * inner * zoom, center.y + side.y * inner * zoom};
+            const ImVec2 to{from.x + side.x * length * zoom, from.y + side.y * length * zoom};
+            draw.AddLine(from, to, outline, width + 2);
+            draw.AddLine(from, to, color, width);
+        }
+    };
+    if (!kill) {
+        strokes(3, 3);
+        return;
+    }
+    strokes(3 + 4 * age, 4);
+    strokes(9 + 8 * age, 3);
+    std::string caption = "CEL ZNISZCZONY";
+    if (hit.eliminated > 1) caption += " ×" + std::to_string(hit.eliminated);
+    ImGui::PushFont(fonts.heading, 20);
+    const ImVec2 size = ImGui::CalcTextSize(caption.c_str());
+    const float gap = 22 * zoom;
+    const float below = center.y + gap;
+    const float top = below + size.y <= end.y ? below : center.y - gap - size.y;
+    const ImVec2 at{std::clamp(center.x - size.x * .5F, start.x, std::max(start.x, end.x - size.x)),
+                    std::clamp(top, start.y, std::max(start.y, end.y - size.y))};
+    draw.AddText({at.x + 1, at.y + 1}, outline, caption.c_str());
+    draw.AddText(at, color, caption.c_str());
+    ImGui::PopFont();
 }
 } // namespace
 
@@ -127,6 +170,7 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
             draw->AddCircle(mouse, 3 * zoom, IM_COL32(226, 237, 170, 240), 16, std::max(1.F, zoom * .5F));
             draw->AddLine({mouse.x - 5 * zoom, mouse.y}, {mouse.x + 5 * zoom, mouse.y}, IM_COL32(226, 237, 170, 160));
             draw->AddLine({mouse.x, mouse.y - 5 * zoom}, {mouse.x, mouse.y + 5 * zoom}, IM_COL32(226, 237, 170, 160));
+            hit_marker(*draw, hud.game, mouse, start, end, zoom, fonts);
         } else
             input.aim = hud.game.player().feet + hud.game.player().aim * 40 + game::Vec2{0, -12};
     }

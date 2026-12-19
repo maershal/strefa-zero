@@ -10,12 +10,24 @@ struct GameplayInput {
     float move{}, aim_x{}, aim_y{};
     std::uint32_t buttons{};
 };
+// Presentation only: the last tick whose hits really took HP. Not part of score, commands or recordings.
+enum class HitKind : std::uint8_t { none, hit, kill };
+struct HitConfirmation {
+    unsigned tick{}, eliminated{}; // eliminated: targets destroyed on that tick
+    HitKind kind{HitKind::none};
+    // Visible life in simulation ticks (120 Hz).
+    [[nodiscard]] constexpr unsigned duration() const noexcept {
+        return kind == HitKind::kill ? 24U : kind == HitKind::hit ? 12U : 0U;
+    }
+    [[nodiscard]] constexpr bool active(unsigned now) const noexcept { return now - tick < duration(); }
+};
 struct GameplayState {
     unsigned ammunition{rifle_magazine}, grenades{grenade_stock}, score{}, shots{}, explosions{}, destroyed_cells{};
     unsigned shells{shotgun_tube}, charges{c4_stock}, placed{}; // placed: C4 throws accepted, not yet fired
     Weapon weapon{Weapon::rifle};
     std::array<unsigned, 3> hp{3, 3, 3};
     bool finished{};
+    HitConfirmation confirmation;
 };
 // Bounded journal: resources are reserved before publishing a command. A single
 // acknowledgement commits the reservation or returns it. No physics model here.
@@ -56,6 +68,7 @@ private:
     unsigned generation_{}, tick_{}, next_id_{1}, acknowledged_tick_{}, duplicate_batches_{};
     unsigned rifle_ready_{}, grenade_ready_{}, shotgun_ready_{}, reload_end_{};
     Weapon reloading_{Weapon::rifle};
+    void confirm_hits(const std::array<unsigned, 3>& before, unsigned tick);
     [[nodiscard]] std::uint32_t stock() const noexcept;
     bool cancel_jump_{}, detonate_{};
 };

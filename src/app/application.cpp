@@ -276,7 +276,7 @@ public:
                     const auto poll_started = gpu_profiling_.collect ? SDL_GetTicksNS() : std::uint64_t{0};
                     simulation_->poll();
                     hud->world = {simulation_->texture(), gpu::width * 3, gpu::height * 3};
-                    hud->game = ui::MissionHudView{simulation_->mission()};
+                    hud->game = ui::MissionHudView{simulation_->mission(), simulation_->gameplay()};
                     if (gpu_profiling_.collect) {
                         ui_poll_ms = static_cast<double>(SDL_GetTicksNS() - poll_started) / 1e6;
                         ui_poll = simulation_->poll_timings();

@@ -1,4 +1,5 @@
 #pragma once
+#include "game/gameplay_session.hpp"
 #include "game/input.hpp"
 #include "gpu/mission.hpp"
 #include "ui/view.hpp"
@@ -19,6 +20,8 @@ struct MissionHudView {
     float reloading{}, fuel_limit{1.5F};
     std::uint64_t tick{};
     bool finished{};
+    game::HitConfirmation confirmation; // copied from the confirmed events, not from the asynchronous snapshot
+    unsigned confirmation_age{};        // ticks between the hit and the last acknowledged tick
     MissionHudView(const gpu::MissionSnapshot& state)
         : ammo(static_cast<int>(state.inventory[0])),
           destroyed(static_cast<int>(state.inventory[2])),
@@ -29,6 +32,10 @@ struct MissionHudView {
         actor.feet = {state.actor[0], state.actor[1]};
         actor.aim = {state.aim[0], state.aim[1]};
         actor.fuel = state.aim[2];
+    }
+    MissionHudView(const gpu::MissionSnapshot& state, const game::GameplaySession& session) : MissionHudView(state) {
+        confirmation = session.state().confirmation;
+        confirmation_age = session.acknowledged_tick() - confirmation.tick;
     }
     const game::PlayerState& player() const { return actor; }
     int score() const { return destroyed; }
