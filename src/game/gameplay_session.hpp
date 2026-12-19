@@ -1,4 +1,5 @@
 #pragma once
+#include "game/hit_confirmation.hpp"
 #include "game/world_protocol.hpp"
 
 #include <span>
@@ -9,17 +10,6 @@ namespace strefa::game {
 struct GameplayInput {
     float move{}, aim_x{}, aim_y{};
     std::uint32_t buttons{};
-};
-// Presentation only: the last tick whose hits really took HP. Not part of score, commands or recordings.
-enum class HitKind : std::uint8_t { none, hit, kill };
-struct HitConfirmation {
-    unsigned tick{}, eliminated{}; // eliminated: targets destroyed on that tick
-    HitKind kind{HitKind::none};
-    // Visible life in simulation ticks (120 Hz).
-    [[nodiscard]] constexpr unsigned duration() const noexcept {
-        return kind == HitKind::kill ? 24U : kind == HitKind::hit ? 12U : 0U;
-    }
-    [[nodiscard]] constexpr bool active(unsigned now) const noexcept { return now - tick < duration(); }
 };
 struct GameplayState {
     unsigned ammunition{rifle_magazine}, grenades{grenade_stock}, score{}, shots{}, explosions{}, destroyed_cells{};
@@ -60,6 +50,7 @@ public:
     unsigned pending() const { return commands_.pending(); }
     unsigned acknowledged_tick() const { return acknowledged_tick_; }
     unsigned duplicate_batches() const { return duplicate_batches_; }
+    HitSignal hit_signal() const { return {state_.confirmation, acknowledged_tick_ - state_.confirmation.tick}; }
     float reload_remaining() const;
 
 private:

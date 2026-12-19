@@ -11,7 +11,7 @@ pierwszeństwo: zwykłe trafienie nie skraca widocznego znaku zniszczenia. Trafi
 powtórzony pakiet i pakiet sprzed F5 niczego nie pokazują. Stan (`game::HitConfirmation` w `GameplayState`) powstaje
 w `GameplaySession::consume`, a wiek liczy się od `acknowledged_tick`, więc nie zależy od FPS, jakości efektów ani
 asynchronicznego HUD. Błysk tarczy, wynik, zdarzenia, nagrania i obraz renderera świata bez zmian; przebiegi GPU na
-tick bez zmian. Przypadki sprawdza `game.protocol`.
+tick bez zmian. Przypadki sprawdzają `game.protocol` i `ui.input_clamp`.
 
 ## Poprawki po GAME-3 część 1: zasięg C4, shotgun jump, strzały z bliska, efekty awaryjne
 

@@ -35,10 +35,9 @@ void weapon_bar(const MissionHudView& view) {
 // Shape and text carry the meaning, not only the colour. The caption always stays inside the canvas.
 void hit_marker(ImDrawList& draw, const MissionHudView& view, ImVec2 mouse, ImVec2 start, ImVec2 end, float zoom,
                 const Fonts& fonts) {
-    const auto& hit = view.confirmation;
-    const unsigned duration = hit.duration();
-    if (view.confirmation_age >= duration) return;
-    const float age = static_cast<float>(view.confirmation_age) / static_cast<float>(duration);
+    if (!view.signal.visible()) return;
+    const auto& hit = view.signal.hit;
+    const float age = static_cast<float>(view.signal.age) / static_cast<float>(hit.duration());
     const bool kill = hit.kind == game::HitKind::kill;
     const int alpha = static_cast<int>(255 * (1 - age * age));
     const ImU32 color = kill ? IM_COL32(255, 120, 70, alpha) : IM_COL32(255, 255, 255, alpha);
