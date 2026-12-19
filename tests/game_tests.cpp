@@ -97,9 +97,7 @@ void hit_zones() {
     expect(player, barrel + Vec2{0, -5}, barrel + Vec2{0, 5}, BODY_NONE, "The weapon is not body");
     // Nor are the flame behind the soldier and the shadow under the feet.
     expect(player, player.feet + Vec2{-20, 2}, player.feet + Vec2{20, 2}, BODY_NONE, "The shadow is not body");
-    auto flying = player;
-    flying.jetting = true;
-    expect(flying, player.feet + Vec2{-3.8F, -4}, player.feet + Vec2{-3.8F, -2}, BODY_NONE, "The flame is not body");
+    expect(player, player.feet + Vec2{-3.8F, -4}, player.feet + Vec2{-3.8F, -2}, BODY_NONE, "The flame is not body");
 }
 void hit_motion() {
     auto running = soldier();
@@ -136,7 +134,9 @@ void hit_order() {
     // The whole body at chest height: an arm from the front, the pack from behind.
     const Vec2 front = pose.shoulder + Vec2{20, 2}, back = pose.shoulder + Vec2{-20, 2};
     const auto forward = game::body_hit(pose, front, back), reverse = game::body_hit(pose, back, front);
-    check(forward.zone == BODY_NEAR_ARM || forward.zone == BODY_FAR_ARM, "An arm is first from the front");
+    // The line meets the straight lower side of the far forearm 5.31 px in front of the shoulder.
+    check(forward.zone == BODY_FAR_ARM && near(forward.u, (20 - 5.31F) / 40),
+          "The far forearm is first from the front");
     check(reverse.zone == BODY_PACK, "The pack is first from behind");
     check(near(reverse.u, (20 - 2.5F - 1.85F) / 40), "Entry into the pack from behind");
     check(forward.point.x > pose.shoulder.x + 3 && forward.u < 1 - reverse.u, "Entries lie on opposite sides");
@@ -178,19 +178,21 @@ void hit_degenerate() {
     point.zone = BODY_HEAD;
     check(near(shapeEntry({0, 0}, {10, 0}, point), .5F), "Zero-size shape");
 }
-// Independent reference: distance to every shape sampled along the segment.
-bool touches_any(const game::SoldierPose& pose, Vec2 p, float margin) {
-    for (int i = 0; i < BODY_SHAPES; ++i) {
-        const auto s = bodyShape(pose, i);
-        const Vec2 axis = s.b - s.a, m = p - s.a;
-        const float square = axis.x * axis.x + axis.y * axis.y;
-        const float t = square > 0 ? std::clamp((m.x * axis.x + m.y * axis.y) / square, 0.0F, 1.0F) : 0;
-        if (std::hypot(m.x - axis.x * t, m.y - axis.y * t) <= s.radius + margin) return true;
-    }
-    return false;
+// Independent reference: distance from the point to the axis of a shape.
+bool holds(const BodyShape& s, Vec2 p, float margin) {
+    const Vec2 axis = s.b - s.a, m = p - s.a;
+    const float square = axis.x * axis.x + axis.y * axis.y;
+    const float t = square > 0 ? std::clamp((m.x * axis.x + m.y * axis.y) / square, 0.0F, 1.0F) : 0;
+    return std::hypot(m.x - axis.x * t, m.y - axis.y * t) <= s.radius + margin;
+}
+// Index of the first shape, front to back, that holds the point, or -1.
+int shape_at(const game::SoldierPose& pose, Vec2 p, float margin) {
+    for (int i = 0; i < BODY_SHAPES; ++i)
+        if (holds(bodyShape(pose, i), p, margin)) return i;
+    return -1;
 }
 void hit_sweep() {
-    int hits = 0, misses = 0;
+    int hits = 0, misses = 0, inside = 0;
     for (int pose_index = 0; pose_index < 48; ++pose_index) {
         const auto k = static_cast<float>(pose_index);
         auto player = soldier();
@@ -214,18 +216,34 @@ void hit_sweep() {
                   "Sweep: reversal keeps hit or miss");
             const auto flipped = game::body_hit(game::pose(mirrored(player)), mirrored(from, player.feet),
                                                 mirrored(to, player.feet));
-            check(near(hit.u, flipped.u, .01F), "Sweep: the mirrored soldier gives the same entry");
+            check(near(hit.u, flipped.u, .01F) && hit.zone == flipped.zone,
+                  "Sweep: the mirrored soldier gives the same entry and zone");
             // 400 steps of .1 px: nothing is touched before the entry, something is touched at it.
             for (int step = 0; step <= 400; ++step) {
                 const float u = static_cast<float>(step) / 400;
                 if (hit.zone != BODY_NONE && u >= hit.u) break;
-                check(!touches_any(pose, from + (to - from) * u, -2e-3F), "Sweep: no shape before the entry");
+                check(shape_at(pose, from + (to - from) * u, -2e-3F) < 0, "Sweep: no shape before the entry");
             }
-            if (hit.zone != BODY_NONE) check(touches_any(pose, hit.point, 3e-3F), "Sweep: the entry lies on a shape");
+            if (hit.zone != BODY_NONE) {
+                bool on_zone = false;
+                for (int i = 0; i < BODY_SHAPES; ++i)
+                    on_zone = on_zone
+                           || (bodyShape(pose, i).zone == hit.zone && holds(bodyShape(pose, i), hit.point, 3e-3F));
+                check(on_zone, "Sweep: the entry lies on a shape of the returned zone");
+            }
+            // Points all over the body: the zone is that of the front shape (edges within .002 px are skipped).
+            const Vec2 point = player.feet + Vec2{offset * .5F, -20.0F * static_cast<float>(ray) / 63};
+            const int loose = shape_at(pose, point, 2e-3F), tight = shape_at(pose, point, -2e-3F);
+            if (loose >= 0 && loose == tight) {
+                const auto at = game::body_hit(pose, point, to);
+                check(at.u == 0 && at.zone == bodyShape(pose, tight).zone,
+                      "Sweep: a start inside takes the front zone");
+                ++inside;
+            }
             ++(hit.zone == BODY_NONE ? misses : hits);
         }
     }
-    check(hits > 500 && misses > 500, "Sweep covers hits and misses");
+    check(hits > 500 && misses > 500 && inside > 500, "Sweep covers hits, misses and starts inside");
 }
 } // namespace
 int main() {

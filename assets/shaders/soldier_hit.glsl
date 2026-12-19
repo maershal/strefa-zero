@@ -71,14 +71,15 @@ HIT_FN float shapeEntry(vec2 from,vec2 delta,BodyShape s){
 // including every shape around a start inside the body, go to the shape drawn in front: near arm, head, vest,
 // near leg, hip (torso), pack, far arm, far leg. A far limb therefore scores only where it sticks out.
 HIT_FN BodyHit soldierHit(SoldierPose pose,vec2 from,vec2 to){
-    vec2 delta=to-from;float tie=HIT_SLACK/max(length(delta),HIT_SLACK),front=2.0F;
-    BodyHit hit;hit.u=2.0F;hit.zone=BODY_NONE;
+    vec2 delta=to-from;float tie=HIT_SLACK/max(length(delta),HIT_SLACK),first=2.0F;
+    float entries[BODY_SHAPES];
     for(int i=0;i<BODY_SHAPES;++i){
-        BodyShape s=bodyShape(pose,i);float u=shapeEntry(from,delta,s);
-        if(u>1.0F)continue;
-        if(hit.zone==BODY_NONE||u<front-tie){front=u;hit.zone=s.zone;}
-        hit.u=min(hit.u,u);
+        entries[i]=shapeEntry(from,delta,bodyShape(pose,i));first=min(first,entries[i]);
     }
-    hit.u=min(hit.u,1.0F);hit.point=from+delta*hit.u;return hit;
+    BodyHit hit;hit.u=min(first,1.0F);hit.point=from+delta*hit.u;hit.zone=BODY_NONE;
+    if(first>1.0F)return hit;
+    for(int i=0;i<BODY_SHAPES;++i)
+        if(entries[i]<=1.0F&&entries[i]<=first+tie){hit.zone=bodyShape(pose,i).zone;return hit;}
+    return hit;
 }
 #undef HIT_FN

@@ -51,7 +51,7 @@ Ustawienia nadal korzystają ze schematu typowanego `meta::Field` i stabilnych k
 
 ## Testy
 
-`core.settings` — parsowanie, walidacja i zapis. `sim.materials` — bilanse, entalpia, topienie/krzepnięcie, hydrostatyka, naczynia, cienkie ściany, mieszaniny, tlen, kwas, fala, osłona, silne źródła i porównanie skanowania proszków. `game.input_pose` — bufor wejścia i więzy animacji. `app.opengl_smoke` — wszystkie ekrany, trzy tła, atlas części/broni, pauza i kroki na prawdziwym OpenGL. Sceny CLI i natywna kontrola okna uzupełniają testy.
+`core.settings` — parsowanie, walidacja i zapis. `sim.materials` — bilanse, entalpia, topienie/krzepnięcie, hydrostatyka, naczynia, cienkie ściany, mieszaniny, tlen, kwas, fala, osłona, silne źródła i porównanie skanowania proszków. `game.input_pose` — bufor wejścia, więzy animacji i strefy trafień żołnierza. `app.opengl_smoke` — wszystkie ekrany, trzy tła, atlas części/broni, pauza i kroki na prawdziwym OpenGL. Sceny CLI i natywna kontrola okna uzupełniają testy.
 
 ## Wątek laboratorium
 
