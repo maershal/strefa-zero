@@ -1,3 +1,4 @@
+#include "gpu/arena.hpp"
 #include "gpu/world_impl.hpp"
 #include "gpu/world_test_access.hpp"
 
@@ -674,7 +675,8 @@ void ParticleWorld::render(float alpha) {
     s.gl.MemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     s.renderer.lighting.impulse =
             s.mission_enabled ? std::clamp(s.snapshot.flash[3] / .3F, 0.F, 1.F) : s.explosions.flash(s.metrics.steps);
-    s.renderer.render({s.buffers, s.current, s.fluids_enabled, s.mission_enabled}, alpha);
+    const bool arena = s.gameplay.variant() == game::MissionVariant::arena; // load() returns to classic
+    s.renderer.render({s.buffers, s.current, s.fluids_enabled, s.mission_enabled, arena}, alpha);
     s.invalidate_bindings();
     if (measure) {
         s.end_timer(timer);
@@ -919,28 +921,24 @@ void ParticleWorld::configure_mission(const MissionConfig& config) {
         throw std::invalid_argument{"Nieprawidłowa konfiguracja gracza GPU."};
     auto& s = *impl_;
     s.reset_body();
-    MissionSnapshot g{};
     s.explosions.clear();
     s.next_generation();
     ++s.readback_revision;
     s.readback_refresh = false;
-    g.actor = {config.spawn_x, config.spawn_y, 0, 0};
-    g.previous = {config.spawn_x, config.spawn_y, config.spawn_x, config.spawn_y};
-    g.aim = {1, 0, 1.5F, 0};
-    g.status = {1, s.epoch, 0, 0};
-    g.inventory = {game::rifle_magazine, game::initial_stock, 0, 0};
-    g.control = {0, config.spawn_x + 40, config.spawn_y - 14, 0};
-    g.exit = config.exit;
-    g.targets = config.targets;
-    s.gameplay.reset(s.epoch, {static_cast<unsigned>(config.targets[0][2]), static_cast<unsigned>(config.targets[1][2]),
-                               static_cast<unsigned>(config.targets[2][2])});
+    const auto g = initial_mission(config, s.epoch);
+    s.gameplay.reset(s.epoch,
+                     {static_cast<unsigned>(config.targets[0][2]), static_cast<unsigned>(config.targets[1][2]),
+                      static_cast<unsigned>(config.targets[2][2])},
+                     0, config.variant);
     s.presented_hp = s.gameplay.state().hp;
     s.hit_started = {};
-    constexpr float area = 80 + 16 * 3.14159265358979323846F;
-    g.body = {2.65F / (area * config.relative_density), config.relative_density, area, 0};
     const std::vector<std::byte> empty(mission_buffer_size - 32);
     s.upload(6, 32, static_cast<GLsizeiptr>(empty.size()), empty.data());
     s.upload(6, 32, sizeof(g), &g);
+    if (config.variant == game::MissionVariant::arena) {
+        const auto arena = initial_arena(s.epoch);
+        s.upload(6, arena_offset, sizeof(arena), &arena);
+    }
     s.snapshot = g;
     s.controls = {0, g.control[1], g.control[2], 0};
     s.mission_enabled = true;

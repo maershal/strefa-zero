@@ -160,6 +160,12 @@ void SceneRenderer::actor_pass(const RenderState& input, float interpolation, in
     gl.DrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, count);
     glDisable(GL_BLEND);
 }
+// The arena replaces the classic instances (targets, exit, projectiles) with the rival and the player.
+void SceneRenderer::world_actors(const RenderState& input, float interpolation, int classic_count, bool reference) {
+    constexpr int body_instances = 18, first_rival = 177; // mission.vert
+    if (input.arena) actor_pass(input, interpolation, first_rival, body_instances, false, reference);
+    actor_pass(input, interpolation, 0, input.arena ? body_instances : classic_count, false, reference);
+}
 void SceneRenderer::build_vfx_field(const RenderState& input) {
     vfx->field_target();
     if (input.fluids_enabled) {
@@ -226,7 +232,7 @@ void SceneRenderer::render(const RenderState& input, float interpolation) {
         gl.Uniform1i(location(grains, "referencePass"), 0);
         gl.Uniform1i(location(grains, "terrainPass"), 0);
         draw_active(input);
-        if (input.mission_enabled) actor_pass(input, a, 0, 157, false);
+        if (input.mission_enabled) world_actors(input, a, 157, false);
     }
     if (!reference && vfx && vfx->enabled()) {
         vfx->draw(scene_fbo, rw, rh, 0, a, true);
@@ -308,7 +314,7 @@ void SceneRenderer::render(const RenderState& input, float interpolation) {
         mark(9);
         gl.Uniform1i(location(grains, "terrainPass"), 0);
         draw_active(input);
-        if (input.mission_enabled) actor_pass(input, a, 0, 159, false, true);
+        if (input.mission_enabled) world_actors(input, a, 159, true);
     } else {
         state.texture(0, hdr ? hdr_scene : scene_image);
         state.texture(1, smooth ? smooth_image : raw_image);
@@ -333,7 +339,7 @@ void SceneRenderer::render(const RenderState& input, float interpolation) {
     mark(6);
     state.raster(rw, rh);
     state.framebuffer(world_fbo);
-    if (!reference && input.mission_enabled) {
+    if (!reference && input.mission_enabled && !input.arena) {
         actor_pass(input, a, 157, 2, true);
         actor_pass(input, a, 159, 18, true);
     }

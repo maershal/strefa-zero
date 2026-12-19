@@ -10,12 +10,20 @@ const vec4 crops[16]=vec4[](vec4(0,0,32,48),vec4(11,16,10,15),vec4(13,20,6,8),ve
     vec4(13,19,6,10),vec4(13,18,6,12),vec4(13,18,6,11),vec4(12,18,7,12),
     vec4(9,16,14,16),vec4(12,20,8,8),vec4(11,18,10,12),vec4(13,21,5,6));
 void main(){
-    vec2 corner=corners[gl_VertexID],center=vec2(0),down=vec2(0,1);vec2 size=vec2(1);float facing=game.aim.x<0?-1:1;
-    int instance=gl_InstanceID+instanceOffset,part=0;atlas=2;tint=vec4(1);uv=corner;
+    vec2 corner=corners[gl_VertexID],center=vec2(0),down=vec2(0,1);vec2 size=vec2(1);
+    int instance=gl_InstanceID+instanceOffset,part=0;
+    ArenaActor self=ArenaActor(game.actor,game.previous,game.aim,game.locomotion,uvec4(0,0,1,0));
+    bool unarmed=arena.header.x!=0u;float jetFlame=game.timers.w;
+    if(instance>=177){ // Arena rivals: the same 18 body instances per fighter.
+        self=arena.rivals[(instance-177)/18];instance=(instance-177)%18;jetFlame=0;
+        if(self.identity.z==0u){gl_Position=vec4(2,2,0,1);return;}
+    }
+    float facing=self.aim.x<0?-1:1;
+    atlas=2;tint=vec4(1);uv=corner;
     if(instance<18){ // Body sizes, offsets and order (instances 0-11, 13, 14) are mirrored in soldier_hit.glsl.
         atlas=0;
-        vec2 feet=mix(game.previous.xy,game.actor.xy,alpha),offset=feet-game.actor.xy;
-        SoldierPose pose=currentPose(feet);
+        vec2 feet=mix(self.previous.xy,self.actor.xy,alpha),offset=feet-self.actor.xy;
+        SoldierPose pose=soldierPose(feet,self.actor.zw,self.aim.xy,self.locomotion.x,self.aim.w,self.locomotion.y,self.locomotion.w,self.locomotion.z>.5);
         vec2 hip=pose.hip,arm=pose.shoulder,head=pose.head,gun=pose.gun;
         vec2 a,b;bool segment=false;
         if(instance<4){
@@ -29,15 +37,17 @@ void main(){
         else if(instance==8||instance==9){part=instance==8?1:12;center=(hip+arm)*.5;size=instance==8?vec2(5,7):vec2(6,7.5);}
         else if(instance==10){part=3;center=head;size=vec2(3.5,4);}
         else if(instance==11){part=13;center=head+vec2(0,-1.2);size=vec2(4.5,3);}
-        else if(instance==12){atlas=1;center=gun;size=vec2(13,4);down=vec2(-game.aim.y,game.aim.x);
+        else if(instance==12){atlas=1;center=gun;size=vec2(13,4);down=vec2(-self.aim.y,self.aim.x);
             // Facing left turns the sprite by 180 degrees; mirror its rows to keep the weapon upright.
             uv=(vec2(0,10)+vec2(corner.x,facing<0?1-corner.y:corner.y)*vec2(32,13))/weaponSize.xy;}
         else if(instance==13||instance==14){vec2 end=pose.near_arm.end,mid=pose.near_arm.joint;
             a=instance==13?arm:mid;b=instance==13?mid:end;part=instance-9;size.x=2;segment=true;}
-        else if(instance==15){atlas=2;center=muzzlePosition()+offset;size=vec2(3);tint=vec4(1,.9,.4,game.aim.w>.65?1:0);}
-        else if(instance==16){atlas=2;center=feet+vec2(-facing*3,-5);size=vec2(1.8,6+float(game.status.z%4u));tint=vec4(1,.6,.15,game.timers.w);}
+        else if(instance==15){atlas=2;center=muzzlePosition()+offset;size=vec2(3);tint=vec4(1,.9,.4,self.aim.w>.65?1:0);}
+        else if(instance==16){atlas=2;center=feet+vec2(-facing*3,-5);size=vec2(1.8,6+float(game.status.z%4u));tint=vec4(1,.6,.15,jetFlame);}
         else{atlas=2;center=feet+vec2(0,2);size=vec2(7,.4);tint=vec4(.6,.8,.4,.7);}
         if(segment){center=(a+b)*.5;float len=max(.001,length(b-a));size.y=len+1;down=(b-a)/len;if(instance%2==1)size.x+=.4;}
+        if(atlas==0&&self.identity.w==1u)tint.rgb*=vec3(1.7,.62,.42); // rival outfit
+        if(unarmed&&(instance==12||instance==15))tint.a=0; // no weapon or muzzle flash in the arena
         if(atlas==0){vec4 crop=crops[part];vec2 c=corner;if(facing<0)c.x=1-c.x;
             if(part==5||part==7)c=vec2(c.y,1-c.x);
             uv=(vec2(part%4*32,part/4*48)+crop.xy+c*crop.zw)/vec2(128,288);}

@@ -19,6 +19,8 @@ enum class EventKind : std::uint32_t {
     exit = 6,
     impact = 7
 };
+// Rules of the mission scene. The arena has no targets, exit, score or weapons: only movement and aiming.
+enum class MissionVariant : std::uint32_t { classic = 0, arena = 1 };
 struct alignas(16) WorldCommand {
     std::uint32_t generation{}, tick{}, id{}, kind{};
     std::uint32_t subject{}, flags{}, reserved0{}, reserved1{};
