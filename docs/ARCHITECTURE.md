@@ -26,7 +26,7 @@ Podkrok GPU: predykcja → odbudowa list sąsiadów → gęstość/λ → korekt
 
 `strefa_sim` jest niezależnym od SDL modelem świata. `World` udostępnia edycję, próbkę pól, dostarczenie energii, kolejkę eksplozji z identyfikatorami, raport i renderowanie do tablicy RGBA. `physics.hpp` zawiera wewnętrzny stan SoA i deklaracje systemów; `thermal.cpp`, `liquids.cpp`, `air.cpp`, `reactions.cpp` i `motion.cpp` realizują osobne odpowiedzialności. `scenes.cpp` opisuje sceny, `recording.cpp` eksportuje wyniki. Nie ma odwołań do UI ani GPU w kroku fizyki.
 
-`strefa_input` (`game/input.hpp`) zawiera bufor wejścia (`InputBuffer`) i stan postaci dla HUD, bez zależności od modelu CPU; `strefa_gameplay` — reguły misji. Poligon CPU (osobna gra na modelu CPU) usunięto; model CPU pozostaje wyrocznią testów, termiki GPU (tabela materiałów) i `StrefaPhysics` ([ADR 0001](adr/0001-rola-modelu-cpu.md)). `animation.hpp` wyznacza czystą funkcją pozę i analityczne dwuczłonowe IK. `strefa_ui` odczytuje stałe widoki modelu i emituje intencje. `app/application.cpp` tworzy referencje CPU leniwie, a wspólny świat GPU posiada poprzez `SimulationWorld`. Model referencyjny (CPU) ma odrębny stan; gra i narzędzia GPU współdzielą aktywną scenę.
+`strefa_input` (`game/input.hpp`) zawiera bufor wejścia (`InputBuffer`) i stan postaci dla HUD, bez zależności od modelu CPU; `strefa_gameplay` — reguły misji. Poligon CPU (osobna gra na modelu CPU) usunięto; model CPU pozostaje wyrocznią testów, termiki GPU (tabela materiałów) i `StrefaPhysics` ([ADR 0001](adr/0001-rola-modelu-cpu.md)). `animation.hpp` wyznacza czystą funkcją pozę i analityczne dwuczłonowe IK. `soldier_hit.glsl` (wspólny dla C++ i GLSL, jak `soldier_pose.glsl`) zwraca dla pozy z ticka i odcinka ataku pierwsze wejście w ciało: `u`, punkt i strefę; kapsuła ruchu nie przyznaje obrażeń, a misja jeszcze nie używa tej funkcji. `strefa_ui` odczytuje stałe widoki modelu i emituje intencje. `app/application.cpp` tworzy referencje CPU leniwie, a wspólny świat GPU posiada poprzez `SimulationWorld`. Model referencyjny (CPU) ma odrębny stan; gra i narzędzia GPU współdzielą aktywną scenę.
 
 ## Kolejność kroku
 
@@ -51,7 +51,7 @@ Ustawienia nadal korzystają ze schematu typowanego `meta::Field` i stabilnych k
 
 ## Testy
 
-`core.settings` — parsowanie, walidacja i zapis. `sim.materials` — bilanse, entalpia, topienie/krzepnięcie, hydrostatyka, naczynia, cienkie ściany, mieszaniny, tlen, kwas, fala, osłona, silne źródła i porównanie skanowania proszków. `game.input_pose` — bufor wejścia i więzy animacji. `app.opengl_smoke` — wszystkie ekrany, trzy tła, atlas części/broni, pauza i kroki na prawdziwym OpenGL. Sceny CLI i natywna kontrola okna uzupełniają testy.
+`core.settings` — parsowanie, walidacja i zapis. `sim.materials` — bilanse, entalpia, topienie/krzepnięcie, hydrostatyka, naczynia, cienkie ściany, mieszaniny, tlen, kwas, fala, osłona, silne źródła i porównanie skanowania proszków. `game.input_pose` — bufor wejścia, więzy animacji i strefy trafień żołnierza. `app.opengl_smoke` — wszystkie ekrany, trzy tła, atlas części/broni, pauza i kroki na prawdziwym OpenGL. Sceny CLI i natywna kontrola okna uzupełniają testy.
 
 ## Wątek laboratorium
 

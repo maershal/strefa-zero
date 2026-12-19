@@ -14,4 +14,4 @@ Faza chodu rośnie od rzeczywiście przebytej odległości, nie licznika kroków
 
 ## Weryfikacja
 
-`game.input_pose` sprawdza długości kości IK i skończoność pozy w ruchu (wspólny plik GLSL skompilowany jako C++) oraz bufor wejścia: jednorazowe akcje przeżywają klatki bez kroku i są zużywane raz, utrata fokusu czyści sterowanie.
+`game.input_pose` sprawdza długości kości IK i skończoność pozy w ruchu (wspólny plik GLSL skompilowany jako C++) oraz bufor wejścia: jednorazowe akcje przeżywają klatki bez kroku i są zużywane raz, utrata fokusu czyści sterowanie. Sprawdza też strefy trafień żołnierza z `soldier_hit.glsl` (pierwsze wejście odcinka, remisy, styczność, odbicie).

@@ -12,7 +12,7 @@ const vec4 crops[16]=vec4[](vec4(0,0,32,48),vec4(11,16,10,15),vec4(13,20,6,8),ve
 void main(){
     vec2 corner=corners[gl_VertexID],center=vec2(0),down=vec2(0,1);vec2 size=vec2(1);float facing=game.aim.x<0?-1:1;
     int instance=gl_InstanceID+instanceOffset,part=0;atlas=2;tint=vec4(1);uv=corner;
-    if(instance<18){
+    if(instance<18){ // Body sizes, offsets and order (instances 0-11, 13, 14) are mirrored in soldier_hit.glsl.
         atlas=0;
         vec2 feet=mix(game.previous.xy,game.actor.xy,alpha),offset=feet-game.actor.xy;
         SoldierPose pose=currentPose(feet);
