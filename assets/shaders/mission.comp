@@ -1,6 +1,7 @@
 #version 430 core
 layout(local_size_x=LOCAL_SIZE) in;
 #include "particle_common.glsl"
+#include "soldier_hit.glsl"
 uniform vec4 inputControl;
 shared vec4 reactions[LOCAL_SIZE];
 const float tickDt=1.0/120.0;

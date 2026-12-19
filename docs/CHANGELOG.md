@@ -2,6 +2,16 @@
 
 Od najnowszych. Szczegóły, pomiary i ograniczenia każdego etapu są w [raportach](reports/); surowe dane w repozytorium [strefa-zero-measurements](https://github.com/maershal/strefa-zero-measurements).
 
+## Geometria trafień żołnierza (C01)
+
+Nowa funkcja `soldierHit` (`assets/shaders/soldier_hit.glsl`, w C++ `game::body_hit`) zwraca dla pozy z ticka
+i odcinka ataku brak trafienia albo pierwsze wejście: `u` od 0 do 1, punkt i strefę (głowa z hełmem, tułów, plecak,
+bliższa i dalsza ręka, bliższa i dalsza noga). Kształty to kapsuły wpisane w prostokąty rysowane przez `mission.vert`;
+broń, płomień i cień nie są ciałem. Wygrywa najmniejsze `u`, a remis (do 0,001 px, także start wewnątrz ciała)
+rozstrzyga kolejność rysowania od przodu: bliższa ręka, głowa, kamizelka, bliższa noga, biodro (tułów), plecak,
+dalsza ręka, dalsza noga. Styczność liczy się jako trafienie. Ten sam kod kompilują testy (`game.input_pose`)
+i `mission.comp`, ale misja jeszcze go nie wywołuje: rozgrywka, kapsuła ruchu i przebiegi GPU na tick bez zmian.
+
 ## Potwierdzenie trafienia przy celowniku w Misji GPU (A1)
 
 Przy celowniku pojawia się znak, gdy strzał lub wybuch naprawdę odebrał tarczy HP: cztery krótkie kreski dla
