@@ -204,6 +204,15 @@ void check_image(SimulationWorld& session, const std::filesystem::path& output, 
         const auto fighters = draw(session, stage);
         if (stage == gpu::RenderStage::complete) session->save_image(output / "arena.bmp");
         auto state = read_arena(session);
+        // Without the active header the same pass draws both weapons, so the arena image must lack them.
+        state.header[0] = 0;
+        internals(session).upload(6, gpu::arena_offset, sizeof(state), &state);
+        const auto armed = draw(session, stage);
+        const auto player_weapon = compare(session, armed, fighters, {player_x}).inside;
+        const auto rival_weapon = compare(session, armed, fighters, {rival_x}).inside;
+        report << name << "_hidden_weapon_pixels=" << player_weapon << ',' << rival_weapon << '\n';
+        require(player_weapon > 20 && rival_weapon > 20, name + ": the arena draws a weapon");
+        state.header[0] = 1;
         state.rivals[0].identity[2] = 0;
         internals(session).upload(6, gpu::arena_offset, sizeof(state), &state);
         const auto alone = draw(session, stage);
@@ -245,8 +254,10 @@ std::expected<void, std::string> validate_arena(const std::filesystem::path& ass
         session.reset(classic_scene);
         const auto classic = measure(session);
         session.reset(classic_scene);
+        const auto repeated = measure(session);
         print(report, "classic", classic);
-        print(report, "classic_repeated", measure(session));
+        print(report, "classic_repeated", repeated);
+        require(repeated == classic, "The GL call counts of the classic mission do not repeat");
         // The ring holds no liquid, so its tick is compared with a classic mission in the same empty scene.
         session->load({}, gpu::arena_walls());
         session->configure_mission({});

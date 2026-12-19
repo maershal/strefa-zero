@@ -22,7 +22,7 @@ void main(){
     atlas=2;tint=vec4(1);uv=corner;
     if(instance<18){ // Body sizes, offsets and order (instances 0-11, 13, 14) are mirrored in soldier_hit.glsl.
         atlas=0;
-        vec2 feet=mix(self.previous.xy,self.actor.xy,alpha),offset=feet-self.actor.xy;
+        vec2 feet=mix(self.previous.xy,self.actor.xy,alpha);
         SoldierPose pose=soldierPose(feet,self.actor.zw,self.aim.xy,self.locomotion.x,self.aim.w,self.locomotion.y,self.locomotion.w,self.locomotion.z>.5);
         vec2 hip=pose.hip,arm=pose.shoulder,head=pose.head,gun=pose.gun;
         vec2 a,b;bool segment=false;
@@ -42,7 +42,7 @@ void main(){
             uv=(vec2(0,10)+vec2(corner.x,facing<0?1-corner.y:corner.y)*vec2(32,13))/weaponSize.xy;}
         else if(instance==13||instance==14){vec2 end=pose.near_arm.end,mid=pose.near_arm.joint;
             a=instance==13?arm:mid;b=instance==13?mid:end;part=instance-9;size.x=2;segment=true;}
-        else if(instance==15){atlas=2;center=muzzlePosition()+offset;size=vec2(3);tint=vec4(1,.9,.4,self.aim.w>.65?1:0);}
+        else if(instance==15){atlas=2;center=pose.muzzle;size=vec2(3);tint=vec4(1,.9,.4,self.aim.w>.65?1:0);}
         else if(instance==16){atlas=2;center=feet+vec2(-facing*3,-5);size=vec2(1.8,6+float(game.status.z%4u));tint=vec4(1,.6,.15,jetFlame);}
         else{atlas=2;center=feet+vec2(0,2);size=vec2(7,.4);tint=vec4(.6,.8,.4,.7);}
         if(segment){center=(a+b)*.5;float len=max(.001,length(b-a));size.y=len+1;down=(b-a)/len;if(instance%2==1)size.x+=.4;}
