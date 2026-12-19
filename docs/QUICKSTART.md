@@ -14,6 +14,8 @@ Zniszcz trzy czerwone tarcze i dotrzyj do zielonego wyjścia po prawej. Pomarań
 
 A/D lub strzałki — ruch; Spacja — skok; PPM — plecak; LPM — strzał aktywną bronią (karabin, strzelba) lub rzut ładunku C4; 1/2/3 lub kółko — wybór broni; E lub F — detonacja C4; R — przeładuj; G — granat; F5 — reset; Esc — menu. Celowanie oraz plecak działają również z kursorem poza planszą w aktywnym oknie; kontrolki interfejsu zachowują przechwycenie wejścia. Utrata fokusu zatrzymuje symulację.
 
+Przycisk **Arena – Sparing** w HUD misji otwiera pusty ring z nieruchomym sparingpartnerem: próbę ustawienia i ruchu bez broni. Działa ruch, skok, plecak i celowanie; partner nie ma jeszcze kolizji. F5 zaczyna Arenę od nowa, **Klasyczna** wraca do misji z tarczami (także od nowa).
+
 Wymagane OpenGL 4.3; na starszym sterowniku działa tylko model referencyjny (CPU). Misja ma 3096 cząstek początkowych, a gruz powstaje z niszczonych przegród. Pełna pula 32768 cząstek jest limitem pojemności, nie gwarancją utrzymania 120 kroków/s na każdym GPU. Pomiary i ograniczenia: `REPORT.md`.
 
 ## Laboratorium GPU
@@ -54,9 +56,9 @@ Windows x64, OpenGL 4.3 (na 3.3 tylko model referencyjny CPU). C++23 / SDL 3.4.1
 
 „Misja GPU” oraz „Laboratorium GPU” otwierają ten sam świat. Na pierwszym wejściu wybierana jest misja lub klepsydra; późniejszy powrót z menu zachowuje stan. W misji użyj przycisku „Laboratorium GPU”, a w laboratorium „Widok gry (Misja GPU)”. Pauza jest wspólna. Reset, wybór innej sceny i rozpoczęcie nowej misji są jawnymi działaniami.
 
-W Laboratorium GPU można malować również na misji, zatrzymać ją i wykonać jeden krok. Opcjonalna termika i gazy działają w tym samym świecie GPU. Model referencyjny (CPU) jest osobnym narzędziem, tworzonym dopiero po otwarciu; nie dostaje nowych funkcji ([ADR 0001](adr/0001-rola-modelu-cpu.md)).
+W Laboratorium GPU można malować również na misji, zatrzymać ją i wykonać jeden krok. Arena – Sparing jest tam tylko nieruchomym podglądem; narzędzia wracają po wybraniu innej sceny. Opcjonalna termika i gazy działają w tym samym świecie GPU. Model referencyjny (CPU) jest osobnym narzędziem, tworzonym dopiero po otwarciu; nie dostaje nowych funkcji ([ADR 0001](adr/0001-rola-modelu-cpu.md)).
 
-„Nowe nagranie (reset sceny)” rozpoczyna zapis poleceń. „Zapisz nagranie + obraz” eksportuje `session.txt`, `metrics.csv` i `preview.bmp` do `recordings/gpu-…/` w profilu. „Odtwórz ostatnie nagranie” wykonuje zapis wsadowo i pozostawia scenę zatrzymaną. Limit to 65536 poleceń.
+„Nowe nagranie (reset sceny)” rozpoczyna zapis poleceń. „Zapisz nagranie + obraz” eksportuje `session.txt`, `metrics.csv` i `preview.bmp` do `recordings/gpu-…/` w profilu. „Odtwórz ostatnie nagranie” wykonuje zapis wsadowo i pozostawia scenę zatrzymaną. „Zapisz i zakończ nagrywanie” kończy zapis. Areny nie można nagrywać ani włączyć podczas nagrywania. Limit to 65536 poleceń.
 
 Opcjonalny cache shaderów: `StrefaQA.exe --mission --shader-cache on`. Domyślnie wyłączony; uszkodzone/niezgodne wpisy są odrzucane, po czym programy kompilują się ze źródeł.
 

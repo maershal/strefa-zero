@@ -50,6 +50,7 @@ struct GpuInput {
     // select_scene loads controls.scene; reset reloads the scene that is loaded now
     // (including a thermal scene, which the scene list cannot select).
     bool select_scene{}, reset{}, thermal_reset{}, step{}, begin_recording{}, save_recording{}, replay_recording{};
+    bool finish_recording{}; // with save_recording: end the recording once it is saved
     std::optional<gpu::Stroke> stroke;
     gpu::ThermalBrush thermal_brush;
     std::optional<std::array<int, 2>> inspect;
@@ -71,6 +72,7 @@ struct GpuLaboratoryFrame {
     std::array<float, 2> camera{};
     unsigned thermal_scene{}; // thermal scene loaded now, 0 = none
     const ClockStats* clock{};
+    bool arena{}; // still preview: no steps, brush or Detonator
 };
 Action draw_gpu_laboratory(GpuLaboratoryFrame&, const FrameInfo&);
 } // namespace strefa::ui

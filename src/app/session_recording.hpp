@@ -10,6 +10,11 @@ struct SceneConfiguration {
     gpu::Scene laboratory{gpu::Scene::hourglass};
     unsigned thermal_scene{};
     game::MissionVariant variant{game::MissionVariant::classic}; // used with mission only
+    [[nodiscard]] bool arena() const noexcept { return mission && variant == game::MissionVariant::arena; }
+    // Entry of the laboratory scene list: the mission follows the laboratory scenes.
+    [[nodiscard]] int list_index() const noexcept {
+        return mission ? static_cast<int>(gpu::scene_ids.size()) : static_cast<int>(laboratory);
+    }
 };
 using SessionCommand =
         std::variant<SceneConfiguration, gpu::Stroke, gpu::MissionInput, gpu::ThermalOptions, gpu::ThermalBrush>;

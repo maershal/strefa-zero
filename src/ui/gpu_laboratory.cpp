@@ -36,7 +36,10 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
     ImGui::Separator();
     if (ImGui::Button("Wróć do menu", {-1, 32 * s})) action = Action::back;
     if (ImGui::Button("Widok gry (Misja GPU)", {-1, 30 * s})) action = Action::open_mission;
-    if (lab.mission) {
+    if (lab.arena)
+        ImGui::TextWrapped("Arena – Sparing: w laboratorium tylko nieruchomy podgląd. Narzędzia wrócą po wybraniu "
+                           "innej sceny.");
+    else if (lab.mission) {
         ImGui::Text("Misja: %u/3 | amunicja %u", lab.state.inventory[2], lab.state.inventory[0]);
         ImGui::Text("Postać %.1f, %.1f", lab.state.actor[0], lab.state.actor[1]);
         ImGui::Text("Wytrzymałość tarcz: %.0f / %.0f / %.0f", lab.state.targets[0][2], lab.state.targets[1][2],
@@ -48,10 +51,11 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
             static_cast<std::size_t>(std::clamp(controls.scene, 0, static_cast<int>(scene_names.size()) - 1));
     const std::string scene_label = lab.thermal_scene && lab.thermal_scene < thermal_scene_names.size()
                                           ? std::string{"Termika: "} + thermal_scene_names[lab.thermal_scene]
-                                          : scene_names[scene_index];
+                                  : lab.arena ? "Arena – Sparing"
+                                              : scene_names[scene_index];
     if (ImGui::BeginCombo("##GpuScene", scene_label.c_str())) {
         for (std::size_t i = 0; i < scene_names.size(); ++i) {
-            const bool current = i == scene_index && !lab.thermal_scene;
+            const bool current = i == scene_index && !lab.thermal_scene && !lab.arena;
             if (ImGui::Selectable(scene_names[i], current)) {
                 controls.scene = static_cast<int>(i);
                 lab.input.select_scene = true;
@@ -62,11 +66,15 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
     }
     if (ImGui::Button("Reset sceny", {-1, 30 * s})) lab.input.reset = true;
     ImGui::Checkbox("Pauza [Spacja]", &controls.paused);
+    ImGui::BeginDisabled(lab.arena);
     if (ImGui::Button("Jeden krok [F]", {-1, 28 * s})) lab.input.step = true;
+    ImGui::EndDisabled();
     if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) controls.paused = !controls.paused;
     if (ImGui::IsKeyPressed(ImGuiKey_F, false)) lab.input.step = true;
     if (ImGui::Button("Nowe nagranie (reset sceny)", {-1, 28 * s})) lab.input.begin_recording = true;
     if (ImGui::Button("Zapisz nagranie + obraz", {-1, 28 * s})) lab.input.save_recording = true;
+    if (lab.recording && ImGui::Button("Zapisz i zakończ nagrywanie", {-1, 28 * s}))
+        lab.input.save_recording = lab.input.finish_recording = true;
     if (ImGui::Button("Odtwórz ostatnie nagranie", {-1, 28 * s})) lab.input.replay_recording = true;
     if (lab.recording) ImGui::TextColored({.9F, .45F, .2F, 1}, "Nagrywanie aktywne");
     if (!info.message.empty()) {
@@ -126,6 +134,7 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
         }
     }
     ImGui::Separator();
+    ImGui::BeginDisabled(lab.arena);
     ImGui::TextUnformatted("NARZĘDZIE");
     int tool_index = static_cast<int>(controls.tool);
     ImGui::SetNextItemWidth(-1);
@@ -149,6 +158,7 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
         ImGui::SliderInt("Pędzel", &controls.radius, gpu_brush_min, gpu_brush_max, "%d", ImGuiSliderFlags_AlwaysClamp);
         ImGui::TextWrapped("LPM: rysuj. PPM: usuń. Kółko: rozmiar pędzla.");
     }
+    ImGui::EndDisabled();
     ImGui::Separator();
     ImGui::Text("Cząstki: %u / %d", lab.metrics.grains, gpu::capacity);
     ImGui::Text("Woda: %u / Olej: %u", lab.metrics.water, lab.metrics.oil);
@@ -194,7 +204,7 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::Image(ImTextureRef{static_cast<ImTextureID>(lab.image.handle)}, size);
     bool painting = false;
-    if (ImGui::IsItemHovered()) {
+    if (ImGui::IsItemHovered() && !lab.arena) {
         const auto mouse = ImGui::GetIO().MousePos;
         const float x = std::clamp((mouse.x - origin.x) / zoom + lab.camera[0], 0.F, gpu::width - 1.F),
                     y = std::clamp((mouse.y - origin.y) / zoom + lab.camera[1], 0.F, gpu::height - 1.F);

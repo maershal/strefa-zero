@@ -155,7 +155,7 @@ public:
         if (auto replayed = simulation.replay_recording(folder / "session.txt"); !replayed) return replayed;
         if (simulation->metrics().steps != tick || simulation.scene().mission)
             return std::unexpected{"Odtwarzanie nie zachowało sceny i kroku."};
-        if (!ok_ || checks_ != 12) return std::unexpected{"Wspólna scena: utrata stanu lub niepełny test przełączeń."};
+        if (!ok_ || checks_ != 13) return std::unexpected{"Wspólna scena: utrata stanu lub niepełny test przełączeń."};
         return {};
     }
 
@@ -182,7 +182,7 @@ private:
         };
         switch (frame_) {
         case 0:
-            simulation.begin_recording();
+            ok_ = simulation.begin_recording().has_value() && ok_;
             programs_ = simulation->shader_cache_stats().programs;
             check(programs_ > 0 && !context.laboratory);
             break;
@@ -233,6 +233,11 @@ private:
             context.perform(ui::Action::open_mission);
             break;
         case 102: check(unchanged() && !simulation.scene().mission); break;
+        // The recording started in frame 0 still runs, so the arena is refused with a reason and without a reset.
+        case 103: context.inject.select = game::MissionVariant::arena; break;
+        case 104:
+            check(unchanged() && !simulation.scene().mission && simulation.recording() && !context.message.empty());
+            break;
         default: break;
         }
     }
@@ -255,7 +260,7 @@ public:
         const double speed = speed_after_stall(context);
         const bool stall_ok = stall_dropped_ >= stall_seconds - sim::interactive_clock.max_backlog_seconds
                            && stall_dropped_ <= stall_seconds + 1 && speed > 0 && speed <= max_speed;
-        const bool passed = ok_ && checks_ == 7 && stall_ok && steps > ticks_ && simulation.creations() == 1;
+        const bool passed = ok_ && checks_ == 12 && stall_ok && steps > ticks_ && simulation.creations() == 1;
         std::ofstream report{context.profile / "mission-ui-quick.txt"};
         report << "frames=" << view.frames << "\nchecks=" << checks_ << "\nstall_seconds=" << stall_seconds
                << "\nstall_dropped_seconds=" << stall_dropped_ << "\nspeed_after_stall=" << speed
@@ -265,7 +270,7 @@ public:
         if (!passed) return std::unexpected{"Krótki test ekranu misji nie przeszedł. Sprawdź mission-ui-quick.txt."};
         return {};
     }
-    [[nodiscard]] std::string progress_stage() const override { return std::format("kontrola {}/7", checks_); }
+    [[nodiscard]] std::string progress_stage() const override { return std::format("kontrola {}/12", checks_); }
 
 private:
     static constexpr double stall_seconds = 5, max_speed = 1.1;
@@ -277,6 +282,29 @@ private:
             ++checks_;
         };
         switch (frame_) {
+        // The arena: chosen in the HUD, repeated by F5, still and not recordable in the laboratory, left by the HUD.
+        case 10: context.inject.select = game::MissionVariant::arena; break;
+        case 12:
+            check(simulation.scene().arena() && context.message.empty());
+            epoch_ = simulation.scene_epoch();
+            context.inject.restart = true;
+            break;
+        case 14: check(simulation.scene().arena() && simulation.scene_epoch() == epoch_ + 1); break;
+        case 24:
+            context.perform(ui::Action::open_gpu);
+            ticks_ = simulation->metrics().steps;
+            break;
+        case 30:
+            check(ticks_ > 0);
+            context.inject.begin_recording = context.inject.step = true;
+            break;
+        case 32:
+            check(!simulation.recording() && !context.message.empty() && simulation->metrics().steps == ticks_
+                  && simulation.scene().arena() && simulation.scene_epoch() == epoch_ + 1);
+            context.perform(ui::Action::open_mission);
+            context.inject.select = game::MissionVariant::classic;
+            break;
+        case 34: check(simulation.scene().mission && !simulation.scene().arena()); break;
         case 60:
             ticks_ = simulation->metrics().steps;
             check(ticks_ > 0 && context.state.screen == ui::Screen::gpu_mission);
@@ -312,7 +340,7 @@ private:
     }
     bool ok_{true};
     unsigned checks_{};
-    std::uint64_t ticks_{}, ticks_after_stall_{};
+    std::uint64_t ticks_{}, ticks_after_stall_{}, epoch_{};
     double stall_dropped_{}, seconds_after_stall_{};
 };
 

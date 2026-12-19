@@ -70,7 +70,7 @@ std::expected<void, std::string> validate_thermal_session(const std::filesystem:
                             && gpu::test::read_thermal(*session).totals.external_enthalpy == dose + 10,
                     "short_heat_click_survives_zero_tick_frame");
             session.suspend();
-            session.begin_recording();
+            if (auto begun = session.begin_recording(); !begun) return begun;
             SimulationFrame held;
             held.focused = true;
             held.elapsed = 1.0 / 60;

@@ -5,6 +5,7 @@
 #include "app/frame_profile.hpp"
 #include "app/gpu_startup.hpp"
 #include "app/launch_config.hpp"
+#include "app/recording_actions.hpp"
 #include "app/scenario_context.hpp"
 #include "app/simulation_world.hpp"
 #include "app/window_test.hpp"
@@ -264,6 +265,7 @@ public:
                                                     hud_input,
                                                     focused});
                     hud->scene_mission = simulation_.scene().mission;
+                    hud->arena = simulation_.scene().arena();
                     hud->paused = gpu_controls_.paused;
                     hud->lighting_quality = &lighting_quality_;
                     hud->camera = simulation_->camera_offset();
@@ -302,6 +304,7 @@ public:
                     gpu_frame->inspection = &simulation_->thermal_inspection();
                     gpu_frame->thermal_scene = simulation_.scene().thermal_scene;
                     gpu_frame->clock = &clock_stats_;
+                    gpu_frame->arena = simulation_.scene().arena();
                 }
                 if (gpu_frame && render_device_) {
                     gpu_frame->vfx = &render_device_->vfx.stats();
@@ -335,6 +338,9 @@ public:
                 mark(frame_profile.ui_build_ms);
                 if (inject_.stroke) gpu_input.stroke = std::exchange(inject_.stroke, {});
                 gpu_input.step = std::exchange(inject_.step, false) || gpu_input.step;
+                gpu_input.begin_recording = std::exchange(inject_.begin_recording, false) || gpu_input.begin_recording;
+                if (inject_.select) hud_input.select = std::exchange(inject_.select, {});
+                hud_input.reset = std::exchange(inject_.restart, false) || hud_input.reset;
                 if (inject_.thermal_brush) gpu_input.thermal_brush = *std::exchange(inject_.thermal_brush, {});
                 if (fault_screen_ == state_.screen) {
                     fault_screen_.reset();
@@ -409,27 +415,13 @@ public:
                     return std::unexpected{test_.mission_deadline(context, observers_)};
                 if (gpu_input.save_recording) {
                     if (gl_debug_) gl_debug_->set_phase(platform::DebugPhase::capture);
-                    const auto folder =
-                            store_.path().parent_path() / "recordings" / ("gpu-" + std::to_string(SDL_GetTicksNS()));
-                    const auto saved = simulation_.save_recording(folder);
-                    if (saved) last_recording_ = folder / "session.txt";
-                    message_ = saved ? "Zapisano nagranie w katalogu profilu: " + folder.filename().string()
-                                     : saved.error();
+                    message_ = save_session(simulation_, store_.path().parent_path() / "recordings", last_recording_,
+                                            gpu_input.finish_recording);
                     mark(frame_profile.capture_ms);
                     if (gl_debug_) gl_debug_->set_phase(platform::DebugPhase::runtime);
                 }
                 if (gpu_input.replay_recording) {
-                    if (last_recording_.empty())
-                        message_ = "Najpierw zapisz nagranie w tej sesji.";
-                    else {
-                        const auto replayed = simulation_.replay_recording(last_recording_);
-                        message_ = replayed ? "Odtworzono nagranie. Scena jest zatrzymana." : replayed.error();
-                        if (replayed) {
-                            gpu_controls_.paused = true;
-                            gpu_controls_.scene =
-                                    simulation_.scene().mission ? 12 : static_cast<int>(simulation_.scene().laboratory);
-                        }
-                    }
+                    message_ = replay_session(simulation_, last_recording_, gpu_controls_);
                     mark(frame_profile.capture_ms);
                 }
                 frame_profile.capture_performed =
@@ -611,11 +603,15 @@ private:
     }
     void update_mission(const ui::MissionHudInput& input, double elapsed, bool focused, bool scripted) {
         if (input.toggle_pause) gpu_controls_.paused = !gpu_controls_.paused;
-        if (input.reset) {
-            simulation_.reset({true});
-            gpu_controls_.scene = 12;
-            gpu_controls_.paused = false;
-            elapsed = 0;
+        if (input.reset || input.select) {
+            const auto variant = input.select.value_or(simulation_.scene().variant); // F5 repeats the selected one
+            const auto started = simulation_.request({true, gpu::Scene::hourglass, 0, variant});
+            message_ = started ? std::string{} : started.error();
+            if (started) {
+                gpu_controls_.scene = simulation_.scene().list_index();
+                gpu_controls_.paused = false;
+                elapsed = 0;
+            }
         }
         const auto result =
                 simulation_.advance({input.controls, {}, elapsed, focused, gpu_controls_.paused, false, scripted});
@@ -626,7 +622,8 @@ private:
     void update_gpu(const ui::GpuInput& input, double elapsed, bool focused) {
         if (input.inspect) simulation_->request_thermal_inspection((*input.inspect)[0], (*input.inspect)[1]);
         if (input.begin_recording) {
-            simulation_.begin_recording();
+            const auto begun = simulation_.begin_recording();
+            message_ = begun ? std::string{} : begun.error();
             elapsed = 0;
         }
         if (input.thermal_reset) {
@@ -646,8 +643,10 @@ private:
             elapsed = 0;
         }
         if (input.explosion) simulation_.detonate(*input.explosion);
-        const auto result = simulation_.advance(
-                {{}, input.stroke, elapsed, focused, gpu_controls_.paused, input.step, false, input.thermal_brush});
+        SimulationFrame frame{{}, input.stroke, elapsed, focused, gpu_controls_.paused, input.step};
+        frame.thermal_brush = input.thermal_brush;
+        frame.laboratory = true;
+        const auto result = simulation_.advance(frame);
         gpu_controls_.lost_seconds = simulation_.clock().dropped_seconds();
         gpu_ticks_this_frame_ = result.ticks;
         if (gpu_profiling_.collect) world_render_submit_ms_ += result.render_ms;
@@ -846,7 +845,7 @@ private:
             simulation_->set_vfx_options({static_cast<gpu::VfxQuality>(gpu_controls_.vfx_quality), false});
             simulation_->set_background_texture(
                     static_cast<unsigned>(images_[static_cast<std::size_t>(state_.applied.map_theme)].handle));
-            gpu_controls_.scene = simulation_.scene().mission ? 12 : static_cast<int>(simulation_.scene().laboratory);
+            gpu_controls_.scene = simulation_.scene().list_index();
             gpu_controls_.previous.reset();
             state_.screen = mission ? ui::Screen::gpu_mission : ui::Screen::gpu_laboratory;
             message_.clear();

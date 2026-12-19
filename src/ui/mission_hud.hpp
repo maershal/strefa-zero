@@ -5,12 +5,14 @@
 #include "ui/view.hpp"
 
 #include <cstdint>
+#include <optional>
 
 namespace strefa::ui {
 
 struct MissionHudInput {
     game::TickInput controls;
     bool reset{}, toggle_pause{};
+    std::optional<game::MissionVariant> select; // start this variant; reset repeats the current one
 };
 // Read-only presentation DTO of the GPU mission. No UI dependency on the simulation owner.
 struct MissionHudView {
@@ -51,6 +53,7 @@ struct MissionHudFrame {
     int* lighting_quality{};
     std::array<float, 2> camera{};
     const ClockStats* clock{};
+    bool arena{};
 };
 [[nodiscard]] Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Fonts& fonts);
 

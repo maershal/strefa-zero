@@ -25,11 +25,14 @@ class World;
 namespace strefa::app {
 class SimulationWorld;
 
-// Input a script feeds into the next GPU laboratory frame, as if it came from the UI.
+// Input a script feeds into the next GPU laboratory or mission frame, as if it came from the UI.
 struct GpuInjection {
     std::optional<gpu::Stroke> stroke;
     bool step{};
     std::optional<gpu::ThermalBrush> thermal_brush;
+    bool begin_recording{};                     // laboratory button
+    std::optional<game::MissionVariant> select; // mission HUD button
+    bool restart{};                             // F5 in the mission HUD
 };
 
 struct ScenarioContext {
