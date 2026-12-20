@@ -28,7 +28,7 @@ std::expected<void, std::string> SimulationWorld::open(const std::filesystem::pa
 void SimulationWorld::reset(SceneConfiguration scene) {
     if (scene.thermal_scene)
         world_->reset_thermal_scene(scene.thermal_scene);
-    else if (scene.mission && scene.variant == game::MissionVariant::arena)
+    else if (scene.arena())
         gpu::reset_arena(*world_);
     else if (scene.mission)
         world_->reset_mission();
@@ -40,6 +40,13 @@ void SimulationWorld::reset(SceneConfiguration scene) {
     explosion_id_ = 0;
     suspend();
     recording_.append(scene);
+}
+std::expected<void, std::string> SimulationWorld::request(SceneConfiguration scene) {
+    if (scene.arena() && recording_.active())
+        return std::unexpected{"Trwa nagrywanie, a nagranie nie zapisuje Areny. Najpierw wybierz w Laboratorium GPU "
+                               "„Zapisz i zakończ nagrywanie”."};
+    reset(scene);
+    return {};
 }
 void SimulationWorld::close() {
     world_.reset();
@@ -73,12 +80,13 @@ void SimulationWorld::suspend() {
     }
 }
 void SimulationWorld::detonate(const gpu::Explosion& explosion) {
-    if (!recording_.active()) detonations_.push_back(explosion);
+    if (!recording_.active() && !scene_.arena()) detonations_.push_back(explosion);
 }
 SimulationSubmission SimulationWorld::advance(const SimulationFrame& frame) {
     STREFA_ZONE("SimulationWorld::advance");
     SimulationSubmission result;
-    if (!frame.focused) {
+    // Without this the laboratory would run the arena with neutral input and let its tools change the ring.
+    if (!frame.focused || (frame.laboratory && scene_.arena())) {
         suspend();
         world_->render(1.F);
         return result;
@@ -143,9 +151,12 @@ SimulationSubmission SimulationWorld::advance(const SimulationFrame& frame) {
     result.render_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
     return result;
 }
-void SimulationWorld::begin_recording() {
+std::expected<void, std::string> SimulationWorld::begin_recording() {
+    if (scene_.arena())
+        return std::unexpected{"Areny nie można nagrywać. Wybierz inną scenę lub wróć do misji klasycznej."};
     recording_.begin(world_->thermal_options());
     reset(scene_);
+    return {};
 }
 std::expected<void, std::string> SimulationWorld::save_recording(const std::filesystem::path& folder) const {
     try {

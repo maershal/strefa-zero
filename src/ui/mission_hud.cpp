@@ -72,6 +72,27 @@ void hit_marker(ImDrawList& draw, const MissionHudView& view, ImVec2 mouse, ImVe
     draw.AddText(at, color, caption.c_str());
     ImGui::PopFont();
 }
+// Application message over the top of the canvas, so that it never resizes or moves the playfield. It fades from
+// view a few seconds after it appears or after `repeated` (the same refusal again).
+void message_overlay(ImDrawList& draw, std::string_view message, bool repeated, ImVec2 start, ImVec2 end, float scale) {
+    constexpr float seconds = 8;
+    auto* storage = ImGui::GetStateStorage();
+    const ImGuiID shown = ImGui::GetID("MessageShown"), since = ImGui::GetID("MessageSince");
+    const int current = static_cast<int>(ImGui::GetID(message.data(), message.data() + message.size()));
+    const float now = static_cast<float>(ImGui::GetTime());
+    if (repeated || storage->GetInt(shown) != current) {
+        storage->SetInt(shown, current);
+        storage->SetFloat(since, now);
+    }
+    if (message.empty() || now - storage->GetFloat(since) > seconds) return;
+    const float pad = 6 * scale, wrap = std::max(1.F, end.x - start.x - 4 * pad);
+    const char* last = message.data() + message.size();
+    const ImVec2 size = ImGui::CalcTextSize(message.data(), last, false, wrap);
+    const ImVec2 at{start.x + 2 * pad, start.y + 2 * pad};
+    draw.AddRectFilled({at.x - pad, at.y - pad}, {at.x + size.x + pad, at.y + size.y + pad}, IM_COL32(12, 18, 12, 225),
+                       3 * scale);
+    draw.AddText(ImGui::GetFont(), ImGui::GetFontSize(), at, IM_COL32(255, 158, 77, 255), message.data(), last, wrap);
+}
 } // namespace
 
 Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Fonts& fonts) {
@@ -91,21 +112,27 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
     ImGui::SameLine();
     hud.input.reset = ImGui::Button(hud.scene_mission ? "Od nowa [F5]" : "Nowa misja [F5]");
     ImGui::SameLine();
-    ImGui::Text("Tarcze %d/3  |  Granaty %d", hud.game.score(), hud.game.grenade_stock());
-    ImGui::SameLine();
-    weapon_bar(hud.game);
+    if (hud.arena)
+        ImGui::TextUnformatted("Arena – Sparing");
+    else {
+        ImGui::Text("Tarcze %d/3  |  Granaty %d", hud.game.score(), hud.game.grenade_stock());
+        ImGui::SameLine();
+        weapon_bar(hud.game);
+    }
     if (viewport->WorkSize.x / frame.scale >= 700) ImGui::SameLine();
     const float fuel = hud.game.player().fuel / hud.game.fuel_capacity();
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4{.72F, .82F, .40F, 1});
     ImGui::ProgressBar(fuel, {90 * frame.scale, 0}, "Paliwo");
     ImGui::PopStyleColor();
-    if (hud.game.reload_remaining() > 0)
+    if (hud.arena)
+        ImGui::TextDisabled("ARENA: próba ustawienia i ruchu, bez broni. Sparingpartner stoi nieruchomo.");
+    else if (hud.game.reload_remaining() > 0)
         ImGui::Text("Przeładowanie %.1f s", static_cast<double>(hud.game.reload_remaining()));
     else
         ImGui::TextDisabled(
                 "%s", !hud.scene_mission ? "SCENA LABORATORYJNA / F5 rozpoczyna nową misję"
                                          : "MISJA: 3 tarcze + zielone wyjście. Pomarańczowe przegrody są zniszczalne.");
-    if (hud.game.finished) {
+    if (hud.game.finished && !hud.arena) {
         ImGui::PushFont(fonts.heading, 22);
         ImGui::TextWrapped("MISJA UKOŃCZONA  /  F5 — kolejna próba");
         ImGui::PopFont();
@@ -114,7 +141,13 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
         ImGui::SetNextItemWidth(120 * frame.scale);
         ImGui::Combo("Światło (eksp.)", hud.lighting_quality, "Wyłączone\0Niskie\0Wysokie\0");
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", core::lighting_cost.data());
+        ImGui::SameLine();
     }
+    if (ImGui::Button(hud.arena ? "Klasyczna" : "Arena – Sparing"))
+        hud.input.select = hud.arena ? game::MissionVariant::classic : game::MissionVariant::arena;
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", hud.arena ? "Zaczyna od nowa misję z tarczami i bronią."
+                                          : "Pusty ring i nieruchomy sparingpartner. Zaczyna scenę od nowa.");
     bool confirm = false;
     if (hud.lighting_quality) confirm = experimental_notice(frame);
     if (hud.vfx_quality) {
@@ -173,11 +206,13 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
         } else
             input.aim = hud.game.player().feet + hud.game.player().aim * 40 + game::Vec2{0, -12};
     }
+    message_overlay(*draw, frame.message, hud.input.select.has_value() || confirm, start, end, frame.scale);
     draw->PopClipRect();
     draw->AddRect(start, end, IM_COL32(141, 158, 117, 160));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    ImGui::TextWrapped("A/D: ruch   Spacja: skok   PPM: plecak   LPM: strzał / C4   R: przeładuj   G: granat   "
-                       "1/2/3, kółko: broń   E/F: detonacja C4");
+    ImGui::TextWrapped("%s", hud.arena ? "A/D: ruch   Spacja: skok   PPM: plecak   Mysz: celowanie"
+                                       : "A/D: ruch   Spacja: skok   PPM: plecak   LPM: strzał / C4   R: przeładuj   "
+                                         "G: granat   1/2/3, kółko: broń   E/F: detonacja C4");
     ImGui::PopStyleColor();
     ImGui::PopItemFlag();
     ImGui::End();

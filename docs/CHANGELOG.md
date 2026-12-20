@@ -2,6 +2,20 @@
 
 Od najnowszych. Szczegóły, pomiary i ograniczenia każdego etapu są w [raportach](reports/); surowe dane w repozytorium [strefa-zero-measurements](https://github.com/maershal/strefa-zero-measurements).
 
+## Arena – Sparing, część 2: wybór w HUD, odmowy nagrywania i podgląd w laboratorium
+
+W HUD misji jest przycisk „Arena – Sparing”, a w Arenie „Klasyczna”. Oba zaczynają wybrany wariant od nowa; F5 powtarza
+wybrany wariant w nowej generacji, a sama zmiana widoku niczego nie resetuje. HUD Areny nie pokazuje tarcz, amunicji
+ani podpowiedzi o broni. W Laboratorium GPU Arena jest nieruchomym podglądem: bez kroków, pędzla i Detonatora; narzędzia
+wracają po wybraniu innej sceny.
+
+Nagrania v1–v3 nie zapisują wariantu, więc Arena nie włącza się podczas nagrywania, a nagrania nie można zacząć
+w Arenie. Odmowa podaje powód i nie resetuje sceny. Nowe przyciski „Zapisz i zakończ nagrywanie” i „Zakończ bez zapisu”
+w laboratorium kończą nagranie (wcześniej trwało do odtworzenia lub zamknięcia świata). HUD misji pokazuje teraz
+komunikaty aplikacji przez 8 s na planszy, bez zmiany jej rozmiaru.
+Przebiegi GPU na tick bez zmian (misja klasyczna 100, Arena 74). Sprawdzenia: `gpu.arena`, `gpu.mission_ui_quick`,
+`app.shared_session`.
+
 ## Arena – Sparing, część 1: stan w buforze 6 i stojący rywal (tylko QA)
 
 Nowy wariant sceny misji `game::MissionVariant::arena` (w `SceneConfiguration`, `MissionConfig` i `GameplaySession`):

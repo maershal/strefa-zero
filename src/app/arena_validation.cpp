@@ -163,6 +163,72 @@ void check_rules(const SimulationWorld& session, std::ostream& report) {
     require(!state.finished && state.score == 0, "Classic score or exit works in the arena");
     require(same(before, read_arena(session)), "The standing rival changed");
 }
+// Frames as Application submits them: the mission view moves the arena, the laboratory view only shows it.
+void check_views(SimulationWorld& session, std::ostream& report) {
+    SimulationFrame mission, laboratory;
+    mission.focused = laboratory.focused = laboratory.laboratory = true;
+    mission.elapsed = laboratory.elapsed = .05;
+    const auto frames = [&](SimulationFrame frame, int count) {
+        unsigned ticks = 0;
+        for (int i = 0; i < count; ++i) {
+            ticks += session.advance(frame).ticks;
+            drain(session);
+        }
+        return ticks;
+    };
+    const auto use_tools = [&] {
+        auto frame = laboratory;
+        frame.stroke = gpu::Stroke{60, 100, 80, 100, 4, gpu::Material::wall};
+        frame.single_step = true;
+        session.detonate({0, 100, gpu::height - 5, 20, 70});
+        return frames(frame, 1);
+    };
+    session.reset(arena_scene);
+    require(frames(mission, 4) > 0, "The mission view does not run the arena");
+    const auto state = session->read_mission();
+    const auto fighters = read_arena(session);
+    const auto terrain = session->read_terrain();
+    const auto epoch = session.scene_epoch();
+    require(use_tools() + frames(laboratory, 10) == 0, "The laboratory runs the arena in the background");
+    auto paused = laboratory;
+    paused.paused = paused.single_step = true;
+    require(frames(paused, 2) == 0, "The laboratory steps the arena");
+    const auto kept = session->read_mission();
+    require(std::memcmp(&state, &kept, sizeof(state)) == 0 && same(read_arena(session), fighters)
+                    && session->read_terrain() == terrain && session.scene_epoch() == epoch,
+            "The laboratory changed or reset the arena");
+    require(frames(mission, 4) > 0 && session->read_terrain() == terrain && session->read_mission().counts[0] == 0,
+            "A laboratory tool acted after the return to the mission view");
+
+    // No recording of the arena, and no arena while recording; a refusal neither resets nor ends anything.
+    const auto untouched = [&](auto&& action) {
+        const auto before = session->read_mission();
+        const auto reset_count = session.scene_epoch();
+        const auto scene = session.scene();
+        const bool recording = session.recording();
+        const auto refused = action();
+        const auto after = session->read_mission();
+        return !refused && !refused.error().empty() && std::memcmp(&before, &after, sizeof(before)) == 0
+            && session.scene_epoch() == reset_count && session.scene().variant == scene.variant
+            && session.recording() == recording;
+    };
+    require(untouched([&] { return session.begin_recording(); }) && !session.recording(), "The arena can be recorded");
+    require(session.request(classic_scene) && session.begin_recording() && session.recording(),
+            "The classic mission cannot be recorded");
+    frames(mission, 2);
+    require(untouched([&] { return session.request(arena_scene); }) && session.recording(),
+            "The arena opens during a recording");
+    session.finish_recording();
+    require(session.request(arena_scene) && session.scene().arena(), "The arena stays blocked after a recording");
+
+    // An ordinary scene gets its tools back.
+    require(session.request({false, gpu::Scene::empty}).has_value(), "Cannot leave the arena");
+    const auto empty = session->read_terrain();
+    require(use_tools() + frames(laboratory, 4) > 0 && session->read_terrain() != empty
+                    && internals(session).explosions.flash(session->metrics().steps) > 0,
+            "The laboratory tools do not return");
+    report << "views_and_recording=passed\n";
+}
 using Image = std::vector<std::uint8_t>;
 Image draw(const SimulationWorld& session, gpu::RenderStage stage) {
     auto& renderer = internals(session).renderer;
@@ -280,6 +346,7 @@ std::expected<void, std::string> validate_arena(const std::filesystem::path& ass
         session.reset(session.scene());
         check_start(session, epoch);
         check_image(session, output, report);
+        check_views(session, report);
 
         // Both ways out clear the activation; the classic mission then costs exactly what it did before.
         session.reset(arena_scene);

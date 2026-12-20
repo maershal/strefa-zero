@@ -14,6 +14,7 @@ struct SimulationFrame {
     double elapsed{};
     bool focused{}, paused{}, single_step{}, scripted{};
     gpu::ThermalBrush thermal_brush{};
+    bool laboratory{}; // laboratory view: the arena is a still preview there
 };
 struct SimulationSubmission {
     unsigned ticks{};
@@ -33,17 +34,20 @@ public:
                                           const std::filesystem::path& shader_cache = {},
                                           std::shared_ptr<gpu::RenderDevice> device = {});
     void reset(SceneConfiguration);
+    // As reset(), but refuses the arena while recording: v1-v3 cannot store it. A refusal changes nothing.
+    [[nodiscard]] std::expected<void, std::string> request(SceneConfiguration);
     // Releases the world after a failure; the next open() creates a new one.
     void close();
     void set_thermal_options(gpu::ThermalOptions);
     void suspend();
-    void begin_recording();
+    [[nodiscard]] std::expected<void, std::string> begin_recording(); // refused in the arena, without a reset
+    void finish_recording() { recording_ = SessionRecording{}; }
     bool recording() const noexcept { return recording_.active(); }
     std::expected<void, std::string> save_recording(const std::filesystem::path&) const;
     std::expected<void, std::string> replay_recording(const std::filesystem::path&);
     SimulationSubmission advance(const SimulationFrame&);
     // Laboratory Detonator: queued in click order and handed to the world by advance(). Ignored while recording,
-    // since recordings v1-v3 have no explosion entry.
+    // since recordings v1-v3 have no explosion entry, and in the arena.
     void detonate(const gpu::Explosion&);
     gpu::ParticleWorld* operator->() const noexcept { return world_.get(); }
     gpu::ParticleWorld& operator*() const noexcept { return *world_; }
