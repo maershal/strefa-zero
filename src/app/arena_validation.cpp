@@ -186,6 +186,7 @@ void check_views(SimulationWorld& session, std::ostream& report) {
     session.reset(arena_scene);
     require(frames(mission, 4) > 0, "The mission view does not run the arena");
     const auto state = session->read_mission();
+    const auto fighters = read_arena(session);
     const auto terrain = session->read_terrain();
     const auto epoch = session.scene_epoch();
     require(use_tools() + frames(laboratory, 10) == 0, "The laboratory runs the arena in the background");
@@ -193,8 +194,8 @@ void check_views(SimulationWorld& session, std::ostream& report) {
     paused.paused = paused.single_step = true;
     require(frames(paused, 2) == 0, "The laboratory steps the arena");
     const auto kept = session->read_mission();
-    require(std::memcmp(&state, &kept, sizeof(state)) == 0 && session->read_terrain() == terrain
-                    && session.scene_epoch() == epoch,
+    require(std::memcmp(&state, &kept, sizeof(state)) == 0 && same(read_arena(session), fighters)
+                    && session->read_terrain() == terrain && session.scene_epoch() == epoch,
             "The laboratory changed or reset the arena");
     require(frames(mission, 4) > 0 && session->read_terrain() == terrain && session->read_mission().counts[0] == 0,
             "A laboratory tool acted after the return to the mission view");

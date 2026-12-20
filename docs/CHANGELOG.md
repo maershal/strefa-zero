@@ -10,8 +10,9 @@ ani podpowiedzi o broni. W Laboratorium GPU Arena jest nieruchomym podglądem: b
 wracają po wybraniu innej sceny.
 
 Nagrania v1–v3 nie zapisują wariantu, więc Arena nie włącza się podczas nagrywania, a nagrania nie można zacząć
-w Arenie. Odmowa podaje powód i nie resetuje sceny. Nowy przycisk „Zapisz i zakończ nagrywanie” w laboratorium kończy
-nagranie (wcześniej trwało do odtworzenia lub zamknięcia świata). HUD misji pokazuje teraz komunikaty aplikacji.
+w Arenie. Odmowa podaje powód i nie resetuje sceny. Nowe przyciski „Zapisz i zakończ nagrywanie” i „Zakończ bez zapisu”
+w laboratorium kończą nagranie (wcześniej trwało do odtworzenia lub zamknięcia świata). HUD misji pokazuje teraz
+komunikaty aplikacji przez 8 s na planszy, bez zmiany jej rozmiaru.
 Przebiegi GPU na tick bez zmian (misja klasyczna 100, Arena 74). Sprawdzenia: `gpu.arena`, `gpu.mission_ui_quick`,
 `app.shared_session`.
 

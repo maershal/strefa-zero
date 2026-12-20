@@ -336,12 +336,7 @@ public:
                 vfx_options_.quality = static_cast<gpu::VfxQuality>(gpu_controls_.vfx_quality);
                 if (render_device_) render_device_->vfx.set_options(vfx_options_);
                 mark(frame_profile.ui_build_ms);
-                if (inject_.stroke) gpu_input.stroke = std::exchange(inject_.stroke, {});
-                gpu_input.step = std::exchange(inject_.step, false) || gpu_input.step;
-                gpu_input.begin_recording = std::exchange(inject_.begin_recording, false) || gpu_input.begin_recording;
-                if (inject_.select) hud_input.select = std::exchange(inject_.select, {});
-                hud_input.reset = std::exchange(inject_.restart, false) || hud_input.reset;
-                if (inject_.thermal_brush) gpu_input.thermal_brush = *std::exchange(inject_.thermal_brush, {});
+                std::exchange(inject_, {}).apply(gpu_input, hud_input);
                 if (fault_screen_ == state_.screen) {
                     fault_screen_.reset();
                     throw std::runtime_error{"Wstrzyknięty błąd testowy trybu."};
@@ -622,10 +617,10 @@ private:
     void update_gpu(const ui::GpuInput& input, double elapsed, bool focused) {
         if (input.inspect) simulation_->request_thermal_inspection((*input.inspect)[0], (*input.inspect)[1]);
         if (input.begin_recording) {
-            const auto begun = simulation_.begin_recording();
-            message_ = begun ? std::string{} : begun.error();
+            message_ = start_session(simulation_);
             elapsed = 0;
         }
+        if (input.discard_recording) message_ = discard_session(simulation_);
         if (input.thermal_reset) {
             simulation_.reset({false, gpu::Scene::empty, static_cast<unsigned>(gpu_controls_.thermal_scene)});
             gpu_controls_.thermal_enabled = true;
@@ -634,10 +629,8 @@ private:
         }
         if (input.select_scene || input.reset) {
             // Reset restores the loaded scene, so a thermal scene stays a thermal scene.
-            simulation_.reset(input.select_scene
-                                      ? SceneConfiguration{gpu_controls_.scene == 12,
-                                                           static_cast<gpu::Scene>(std::min(gpu_controls_.scene, 11))}
-                                      : simulation_.scene());
+            simulation_.reset(input.select_scene ? SceneConfiguration::from_list(gpu_controls_.scene)
+                                                 : simulation_.scene());
             gpu_controls_.lost_seconds = 0;
             gpu_controls_.previous.reset();
             elapsed = 0;

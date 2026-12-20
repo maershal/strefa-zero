@@ -50,7 +50,8 @@ struct GpuInput {
     // select_scene loads controls.scene; reset reloads the scene that is loaded now
     // (including a thermal scene, which the scene list cannot select).
     bool select_scene{}, reset{}, thermal_reset{}, step{}, begin_recording{}, save_recording{}, replay_recording{};
-    bool finish_recording{}; // with save_recording: end the recording once it is saved
+    bool finish_recording{};  // with save_recording: end the recording once it is saved
+    bool discard_recording{}; // end the recording without saving, the way out when saving fails
     std::optional<gpu::Stroke> stroke;
     gpu::ThermalBrush thermal_brush;
     std::optional<std::array<int, 2>> inspect;

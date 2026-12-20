@@ -15,6 +15,10 @@ struct SceneConfiguration {
     [[nodiscard]] int list_index() const noexcept {
         return mission ? static_cast<int>(gpu::scene_ids.size()) : static_cast<int>(laboratory);
     }
+    [[nodiscard]] static SceneConfiguration from_list(int index) noexcept {
+        if (index == static_cast<int>(gpu::scene_ids.size())) return {true};
+        return {false, static_cast<gpu::Scene>(index)};
+    }
 };
 using SessionCommand =
         std::variant<SceneConfiguration, gpu::Stroke, gpu::MissionInput, gpu::ThermalOptions, gpu::ThermalBrush>;

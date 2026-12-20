@@ -58,7 +58,7 @@ Windows x64, OpenGL 4.3 (na 3.3 tylko model referencyjny CPU). C++23 / SDL 3.4.1
 
 W Laboratorium GPU można malować również na misji, zatrzymać ją i wykonać jeden krok. Arena – Sparing jest tam tylko nieruchomym podglądem; narzędzia wracają po wybraniu innej sceny. Opcjonalna termika i gazy działają w tym samym świecie GPU. Model referencyjny (CPU) jest osobnym narzędziem, tworzonym dopiero po otwarciu; nie dostaje nowych funkcji ([ADR 0001](adr/0001-rola-modelu-cpu.md)).
 
-„Nowe nagranie (reset sceny)” rozpoczyna zapis poleceń. „Zapisz nagranie + obraz” eksportuje `session.txt`, `metrics.csv` i `preview.bmp` do `recordings/gpu-…/` w profilu. „Odtwórz ostatnie nagranie” wykonuje zapis wsadowo i pozostawia scenę zatrzymaną. „Zapisz i zakończ nagrywanie” kończy zapis. Areny nie można nagrywać ani włączyć podczas nagrywania. Limit to 65536 poleceń.
+„Nowe nagranie (reset sceny)” rozpoczyna zapis poleceń. „Zapisz nagranie + obraz” eksportuje `session.txt`, `metrics.csv` i `preview.bmp` do `recordings/gpu-…/` w profilu. „Odtwórz ostatnie nagranie” wykonuje zapis wsadowo i pozostawia scenę zatrzymaną. „Zapisz i zakończ nagrywanie” kończy zapis, a „Zakończ bez zapisu” odrzuca nagranie. Areny nie można nagrywać ani włączyć podczas nagrywania. Limit to 65536 poleceń.
 
 Opcjonalny cache shaderów: `StrefaQA.exe --mission --shader-cache on`. Domyślnie wyłączony; uszkodzone/niezgodne wpisy są odrzucane, po czym programy kompilują się ze źródeł.
 

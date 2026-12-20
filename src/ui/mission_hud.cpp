@@ -72,6 +72,27 @@ void hit_marker(ImDrawList& draw, const MissionHudView& view, ImVec2 mouse, ImVe
     draw.AddText(at, color, caption.c_str());
     ImGui::PopFont();
 }
+// Application message over the top of the canvas, so that it never resizes or moves the playfield. It fades from
+// view a few seconds after it appears or after `repeated` (the same refusal again).
+void message_overlay(ImDrawList& draw, std::string_view message, bool repeated, ImVec2 start, ImVec2 end, float scale) {
+    constexpr float seconds = 8;
+    auto* storage = ImGui::GetStateStorage();
+    const ImGuiID shown = ImGui::GetID("MessageShown"), since = ImGui::GetID("MessageSince");
+    const int current = static_cast<int>(ImGui::GetID(message.data(), message.data() + message.size()));
+    const float now = static_cast<float>(ImGui::GetTime());
+    if (repeated || storage->GetInt(shown) != current) {
+        storage->SetInt(shown, current);
+        storage->SetFloat(since, now);
+    }
+    if (message.empty() || now - storage->GetFloat(since) > seconds) return;
+    const float pad = 6 * scale, wrap = std::max(1.F, end.x - start.x - 4 * pad);
+    const char* last = message.data() + message.size();
+    const ImVec2 size = ImGui::CalcTextSize(message.data(), last, false, wrap);
+    const ImVec2 at{start.x + 2 * pad, start.y + 2 * pad};
+    draw.AddRectFilled({at.x - pad, at.y - pad}, {at.x + size.x + pad, at.y + size.y + pad}, IM_COL32(12, 18, 12, 225),
+                       3 * scale);
+    draw.AddText(ImGui::GetFont(), ImGui::GetFontSize(), at, IM_COL32(255, 158, 77, 255), message.data(), last, wrap);
+}
 } // namespace
 
 Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Fonts& fonts) {
@@ -103,11 +124,6 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4{.72F, .82F, .40F, 1});
     ImGui::ProgressBar(fuel, {90 * frame.scale, 0}, "Paliwo");
     ImGui::PopStyleColor();
-    if (!frame.message.empty()) {
-        ImGui::PushTextWrapPos();
-        ImGui::TextColored({1, .62F, .3F, 1}, "%.*s", static_cast<int>(frame.message.size()), frame.message.data());
-        ImGui::PopTextWrapPos();
-    }
     if (hud.arena)
         ImGui::TextDisabled("ARENA: próba ustawienia i ruchu, bez broni. Sparingpartner stoi nieruchomo.");
     else if (hud.game.reload_remaining() > 0)
@@ -190,6 +206,7 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
         } else
             input.aim = hud.game.player().feet + hud.game.player().aim * 40 + game::Vec2{0, -12};
     }
+    message_overlay(*draw, frame.message, hud.input.select.has_value(), start, end, frame.scale);
     draw->PopClipRect();
     draw->AddRect(start, end, IM_COL32(141, 158, 117, 160));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));

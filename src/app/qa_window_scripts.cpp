@@ -3,6 +3,7 @@
 // tests stay in app/window_test.cpp.
 #include "app/frame_observer.hpp"
 #include "app/launch_config.hpp"
+#include "app/recording_actions.hpp"
 #include "app/scenario_context.hpp"
 #include "app/simulation_world.hpp"
 #include "app/window_scenarios.hpp"
@@ -149,13 +150,12 @@ public:
         report << "frames=" << view.frames << "\nchecks=" << checks_ << "\npassed=" << ok_
                << "\nworld_creations=" << simulation.creations() << "\nprograms=" << cache.programs
                << "\ncpu_laboratory_created=" << bool(context.laboratory) << '\n';
-        const auto folder = context.profile / "recording-check";
-        if (auto saved = simulation.save_recording(folder); !saved) return saved;
-        const auto tick = simulation->metrics().steps;
-        if (auto replayed = simulation.replay_recording(folder / "session.txt"); !replayed) return replayed;
-        if (simulation->metrics().steps != tick || simulation.scene().mission)
+        if (!saved_) return saved_;
+        const auto session = context.profile / "recording-check" / "session.txt";
+        if (auto replayed = simulation.replay_recording(session); !replayed) return replayed;
+        if (simulation->metrics().steps != tick_ || simulation.scene().mission)
             return std::unexpected{"Odtwarzanie nie zachowało sceny i kroku."};
-        if (!ok_ || checks_ != 13) return std::unexpected{"Wspólna scena: utrata stanu lub niepełny test przełączeń."};
+        if (!ok_ || checks_ != 16) return std::unexpected{"Wspólna scena: utrata stanu lub niepełny test przełączeń."};
         return {};
     }
 
@@ -238,10 +238,29 @@ private:
         case 104:
             check(unchanged() && !simulation.scene().mission && simulation.recording() && !context.message.empty());
             break;
+        case 105: {
+            saved_ = simulation.save_recording(context.profile / "recording-check"); // replayed in check()
+            // A save that fails must not end the recording: its folder cannot be created below a file.
+            const auto file = context.profile / "not-a-folder";
+            std::ofstream{file} << "file\n";
+            std::filesystem::path last;
+            const auto reason = save_session(simulation, file, last, true);
+            check(simulation.recording() && last.empty() && !reason.empty());
+            context.perform(ui::Action::open_gpu);
+            context.inject.finish_recording = true; // as the button "Zapisz i zakończ nagrywanie"
+            break;
+        }
+        case 107:
+            check(!simulation.recording() && !context.message.empty() && !simulation.scene().mission);
+            context.perform(ui::Action::open_mission);
+            context.inject.select = game::MissionVariant::arena;
+            break;
+        case 109: check(simulation.scene().arena() && context.message.empty()); break;
         default: break;
         }
     }
     bool ok_{true};
+    std::expected<void, std::string> saved_{std::unexpected{"Nagranie nie zostało zapisane."}};
     unsigned checks_{}, programs_{};
     std::uint64_t tick_{};
     gpu::MissionSnapshot mission_;

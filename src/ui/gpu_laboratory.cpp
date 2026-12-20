@@ -75,6 +75,7 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
     if (ImGui::Button("Zapisz nagranie + obraz", {-1, 28 * s})) lab.input.save_recording = true;
     if (lab.recording && ImGui::Button("Zapisz i zakończ nagrywanie", {-1, 28 * s}))
         lab.input.save_recording = lab.input.finish_recording = true;
+    if (lab.recording && ImGui::Button("Zakończ bez zapisu", {-1, 28 * s})) lab.input.discard_recording = true;
     if (ImGui::Button("Odtwórz ostatnie nagranie", {-1, 28 * s})) lab.input.replay_recording = true;
     if (lab.recording) ImGui::TextColored({.9F, .45F, .2F, 1}, "Nagrywanie aktywne");
     if (!info.message.empty()) {
@@ -110,6 +111,7 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
         ImGui::SetNextItemWidth(-1);
         ImGui::Combo("##ThermalView", &controls.thermal_view,
                      "Materiały / ogień\0Temperatura\0Ciśnienie projekcji\0Prędkość gazu\0Tlen\0Paliwo\0");
+        ImGui::BeginDisabled(lab.arena);
         ImGui::SetNextItemWidth(-1);
         ImGui::Combo("##ThermalTool", &controls.thermal_tool,
                      "Zwykły pędzel\0Grzanie\0Chłodzenie\0Drewno\0Lód\0Lawa\0Gaz palny\0Dym\0Para\0");
@@ -119,6 +121,7 @@ Action draw_gpu_laboratory(GpuLaboratoryFrame& lab, const FrameInfo& info) {
         else if (controls.thermal_tool == 1 || controls.thermal_tool == 2)
             ImGui::SliderFloat("kJ / s / kom.", &controls.thermal_rate, heat_rate_min, heat_rate_max, "%.2f",
                                ImGuiSliderFlags_AlwaysClamp);
+        ImGui::EndDisabled();
         ImGui::TextWrapped("Źródła ciepła i gazu działają tylko w wykonanych krokach symulacji. Podgląd pod kursorem "
                            "pokazuje ostatnią gotową próbkę.");
         ImGui::SetNextItemWidth(-1);

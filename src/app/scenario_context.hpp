@@ -8,6 +8,7 @@
 #include "sim/physics.hpp"
 #include "ui/gpu_laboratory.hpp"
 #include "ui/laboratory.hpp"
+#include "ui/mission_hud.hpp"
 #include "ui/view.hpp"
 
 #include <filesystem>
@@ -30,9 +31,19 @@ struct GpuInjection {
     std::optional<gpu::Stroke> stroke;
     bool step{};
     std::optional<gpu::ThermalBrush> thermal_brush;
-    bool begin_recording{};                     // laboratory button
+    bool begin_recording{}, finish_recording{}; // laboratory buttons; finish = save and end
     std::optional<game::MissionVariant> select; // mission HUD button
     bool restart{};                             // F5 in the mission HUD
+    void apply(ui::GpuInput& laboratory, ui::MissionHudInput& hud) const {
+        if (stroke) laboratory.stroke = stroke;
+        if (thermal_brush) laboratory.thermal_brush = *thermal_brush;
+        laboratory.step |= step;
+        laboratory.begin_recording |= begin_recording;
+        laboratory.save_recording |= finish_recording;
+        laboratory.finish_recording |= finish_recording;
+        if (select) hud.select = select;
+        hud.reset |= restart;
+    }
 };
 
 struct ScenarioContext {
