@@ -206,7 +206,7 @@ Action draw_mission_hud(MissionHudFrame& hud, const FrameInfo& frame, const Font
         } else
             input.aim = hud.game.player().feet + hud.game.player().aim * 40 + game::Vec2{0, -12};
     }
-    message_overlay(*draw, frame.message, hud.input.select.has_value(), start, end, frame.scale);
+    message_overlay(*draw, frame.message, hud.input.select.has_value() || confirm, start, end, frame.scale);
     draw->PopClipRect();
     draw->AddRect(start, end, IM_COL32(141, 158, 117, 160));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));

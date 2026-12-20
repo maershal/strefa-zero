@@ -32,6 +32,7 @@ struct GpuInjection {
     bool step{};
     std::optional<gpu::ThermalBrush> thermal_brush;
     bool begin_recording{}, finish_recording{}; // laboratory buttons; finish = save and end
+    bool discard_recording{};                   // laboratory button "Zakończ bez zapisu"
     std::optional<game::MissionVariant> select; // mission HUD button
     bool restart{};                             // F5 in the mission HUD
     void apply(ui::GpuInput& laboratory, ui::MissionHudInput& hud) const {
@@ -41,6 +42,7 @@ struct GpuInjection {
         laboratory.begin_recording |= begin_recording;
         laboratory.save_recording |= finish_recording;
         laboratory.finish_recording |= finish_recording;
+        laboratory.discard_recording |= discard_recording;
         if (select) hud.select = select;
         hud.reset |= restart;
     }

@@ -15,7 +15,7 @@ std::string save_session(SimulationWorld& simulation, const std::filesystem::pat
                          bool finish) {
     const auto folder = root / ("gpu-" + std::to_string(SDL_GetTicksNS()));
     if (const auto saved = simulation.save_recording(folder); !saved)
-        return finish ? saved.error() + " Nagranie nadal trwa. Spróbuj ponownie lub wybierz „Zakończ bez zapisu”."
+        return finish ? saved.error() + "\nNagranie nadal trwa. Spróbuj ponownie lub wybierz „Zakończ bez zapisu”."
                       : saved.error();
     last = folder / "session.txt";
     if (finish) simulation.finish_recording();

@@ -155,7 +155,7 @@ public:
         if (auto replayed = simulation.replay_recording(session); !replayed) return replayed;
         if (simulation->metrics().steps != tick_ || simulation.scene().mission)
             return std::unexpected{"Odtwarzanie nie zachowało sceny i kroku."};
-        if (!ok_ || checks_ != 16) return std::unexpected{"Wspólna scena: utrata stanu lub niepełny test przełączeń."};
+        if (!ok_ || checks_ != 18) return std::unexpected{"Wspólna scena: utrata stanu lub niepełny test przełączeń."};
         return {};
     }
 
@@ -252,10 +252,18 @@ private:
         }
         case 107:
             check(!simulation.recording() && !context.message.empty() && !simulation.scene().mission);
+            context.inject.begin_recording = true;
+            break;
+        case 109:
+            check(simulation.recording() && context.message.empty());
+            context.inject.discard_recording = true;
+            break;
+        case 111:
+            check(!simulation.recording() && !context.message.empty());
             context.perform(ui::Action::open_mission);
             context.inject.select = game::MissionVariant::arena;
             break;
-        case 109: check(simulation.scene().arena() && context.message.empty()); break;
+        case 113: check(simulation.scene().arena() && context.message.empty()); break;
         default: break;
         }
     }
